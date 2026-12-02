@@ -76,6 +76,9 @@ textarea{min-height:76px;resize:vertical}
 .parts .p:last-child{border-bottom:0}
 .num{width:26px;height:26px;border-radius:50%;display:inline-flex;align-items:center;justify-content:center;color:#fff;font-size:13px;font-weight:800;flex:none}
 .est{font-size:13px;font-weight:700;white-space:nowrap}
+.duo{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:8px;margin:10px 0 0}
+.duo figure{margin:0;background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:6px 6px 4px}
+.duo figcaption{font-size:12px;font-weight:700;color:var(--mute);text-align:center;margin-top:2px}
 .legend{display:flex;flex-wrap:wrap;gap:6px 12px;font-size:12px;color:var(--mute);margin:8px 0}
 .legend i{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:4px;vertical-align:-1px}
 /* Hoja inferior */
@@ -277,6 +280,12 @@ const DIAG = {
     pts:[['serpCond',300,66],['ventExt',122,104],['motorExt',160,130],['compresor',266,160],['capComp',265,82],['electrica',305,96],['soportes',200,214]]},
 };
 
+function duo(tipo){
+  const t = TIPOS[tipo] || TIPOS.pared, ven = tipo === 'ventana';
+  const fig = (key, cap) => `<figure><svg class="diag" viewBox="0 0 400 250" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="${cap}">${DIAG[key].svg}</svg><figcaption>${cap}</figcaption></figure>`;
+  return `<div class="duo">${fig(t.int, ven ? 'Lado interior' : 'Unidad interior')}${fig(t.ext, ven ? 'Lado exterior' : 'Unidad exterior')}</div>`;
+}
+
 function partesDe(eq, lado){
   const t = TIPOS[eq.tipo] || TIPOS.pared;
   const key = lado === 'int' ? t.int : t.ext;
@@ -407,6 +416,7 @@ function vCliente(){
         <span class="pill">${esc(e.ubicacion||'Sin ubicación')}</span><div><b>${esc(descEquipo(e))}</b></div>
         <div class="mute">${esc([e.capacidad, e.refrigerante, e.serie && 'Serie '+e.serie].filter(Boolean).join(' · '))}</div></div>
         <button class="btn sec" data-act="eqEdit" data-id="${e.id}">✎</button></div>
+        ${duo(e.tipo)}
         <button class="btn full" style="margin-top:10px" data-act="mantEq" data-cli="${c.id}" data-id="${e.id}">Hacer mantenimiento</button></div>`).join('')
       : '<div class="card mute center">Sin equipos cargados.</div>'}
     <h3>Historial</h3>
@@ -442,7 +452,7 @@ function vNuevo(){
         <button class="btn sec" data-act="cliEdit" data-ret="nuevo">+</button></div>
       ${d.clienteId ? `<label>Equipo</label>
         ${eqs.map(e=>`<div class="item list" style="display:flex;gap:10px;align-items:center;padding:10px;border:2px solid ${e.id===d.equipoId?'var(--brand)':'var(--line)'};border-radius:12px;margin-bottom:8px;cursor:pointer" data-act="dEq" data-id="${e.id}">
-          <div class="grow"><span class="pill">${esc(e.ubicacion||'—')}</span><div><b>${esc(descEquipo(e))}</b></div></div>${e.id===d.equipoId?'✔':''}</div>`).join('')}
+          <div class="grow"><span class="pill">${esc(e.ubicacion||'—')}</span><div><b>${esc(descEquipo(e))}</b></div>${duo(e.tipo)}</div>${e.id===d.equipoId?'✔':''}</div>`).join('')}
         <button class="btn sec full" data-act="eqEdit" data-cli="${d.clienteId}" data-ret="nuevo">+ Agregar equipo</button>` : ''}
       </div>`;
   }
@@ -537,6 +547,7 @@ function formEquipo(id, clienteId, ret){
   const e = id ? equipo(id) : {clienteId, tipo:'pared', inverter:false, ubicacion:'', marca:'', modelo:'', capacidad:'', refrigerante:'R410A', serie:'', notas:''};
   $('#modal').innerHTML = `<div class="sheet-bg"><div class="sheet"><h2>${id?'Editar':'Nuevo'} equipo</h2>
     <label>Tipo de equipo</label><select id="fTipo">${Object.entries(TIPOS).map(([k,t])=>`<option value="${k}" ${k===e.tipo?'selected':''}>${t.n}</option>`).join('')}</select>
+    <div id="fPrev">${duo(e.tipo)}</div>
     <label style="display:flex;align-items:center;gap:10px;color:var(--ink);font-size:16px"><input id="fInv" type="checkbox" style="width:24px;height:24px" ${esInv(e)?'checked':''}> Es inverter</label>
     <label>Ubicación (ej: Living, Oficina 2)</label><input id="fUbi" value="${esc(e.ubicacion)}">
     <div class="grid2"><div><label>Marca</label><input id="fMarca" list="marcas" value="${esc(e.marca)}"></div>
@@ -709,6 +720,7 @@ document.addEventListener('input', ev => {
 });
 document.addEventListener('change', ev => {
   const t = ev.target;
+  if (t.id === 'fTipo'){ $('#fPrev').innerHTML = duo(t.value); }
   if (t.id === 'dCli'){ S.draft.clienteId = t.value; S.draft.equipoId = ''; guardarDraft(); render(); }
   if (t.tagName === 'SELECT' && t.dataset.f && S.draft){ S.draft[t.dataset.f] = t.value; guardarDraft(); }
 });
