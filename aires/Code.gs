@@ -1,0 +1,244 @@
+/**
+ * Service de Aires — backend en Google Apps Script.
+ * Guarda clientes, equipos y reportes en la planilla de Google Sheets
+ * a la que está vinculado este script, y genera el PDF de cada reporte en Drive.
+ *
+ * Primera vez: ejecutar la función `setup` desde el editor (botón ▶).
+ */
+
+const HOJAS = {
+  Clientes: ['id', 'nombre', 'telefono', 'direccion', 'notas', 'creado'],
+  Equipos: ['id', 'clienteId', 'tipo', 'inverter', 'ubicacion', 'marca', 'modelo',
+    'capacidad', 'refrigerante', 'serie', 'notas', 'creado'],
+  Reportes: ['id', 'fecha', 'clienteId', 'equipoId', 'cliente', 'equipo', 'tecnico',
+    'servicio', 'estadoGeneral', 'proximaVisita', 'pdfUrl', 'json'],
+};
+
+const CONFIG_DEFAULT = [
+  ['EMPRESA', 'Mi Service de Aires'],
+  ['TELEFONO', ''],
+  ['PIN', '1234'],
+  ['CARPETA_PDF', ''],
+];
+
+/* ---------- Web app ---------- */
+
+function doGet() {
+  return HtmlService.createHtmlOutputFromFile('Index')
+    .setTitle(config_().EMPRESA || 'Service de Aires')
+    .addMetaTag('viewport', 'width=device-width, initial-scale=1, maximum-scale=1');
+}
+
+/* ---------- Setup ---------- */
+
+function setup() {
+  const ss = SpreadsheetApp.getActive();
+  Object.keys(HOJAS).forEach(function (nombre) {
+    let sh = ss.getSheetByName(nombre);
+    if (!sh) sh = ss.insertSheet(nombre);
+    if (sh.getLastRow() === 0) {
+      sh.appendRow(HOJAS[nombre]);
+      sh.setFrozenRows(1);
+      sh.getRange(1, 1, 1, HOJAS[nombre].length).setFontWeight('bold');
+    }
+    sh.getRange('A:Z').setNumberFormat('@'); // todo como texto (teléfonos, ids)
+  });
+  let cfg = ss.getSheetByName('Config');
+  if (!cfg) {
+    cfg = ss.insertSheet('Config');
+    cfg.getRange(1, 1, CONFIG_DEFAULT.length, 2).setValues(CONFIG_DEFAULT);
+    cfg.getRange('B:B').setNumberFormat('@');
+  }
+  const c = config_();
+  if (!c.CARPETA_PDF) {
+    const carpeta = DriveApp.createFolder('Reportes PDF - ' + (c.EMPRESA || 'Service'));
+    setConfig_('CARPETA_PDF', carpeta.getId());
+  }
+  const def = ss.getSheetByName('Hoja 1') || ss.getSheetByName('Sheet1');
+  if (def && def.getLastRow() === 0 && ss.getSheets().length > 1) ss.deleteSheet(def);
+}
+
+/* ---------- API llamada desde la app ---------- */
+
+function login(pin) {
+  return String(pin) === String(config_().PIN);
+}
+
+function getData(pin) {
+  checkPin_(pin);
+  const reportes = filas_('Reportes').map(function (r) {
+    delete r.json;
+    return r;
+  });
+  return {
+    clientes: filas_('Clientes'),
+    equipos: filas_('Equipos'),
+    reportes: reportes,
+    empresa: config_().EMPRESA,
+    telefono: config_().TELEFONO,
+    webUrl: ScriptApp.getService().getUrl(),
+  };
+}
+
+function saveCliente(pin, c) {
+  checkPin_(pin);
+  return upsert_('Clientes', c);
+}
+
+function saveEquipo(pin, e) {
+  checkPin_(pin);
+  return upsert_('Equipos', e);
+}
+
+function saveReporte(pin, r) {
+  checkPin_(pin);
+  const cfg = config_();
+  r.id = Utilities.getUuid().replace(/-/g, '');
+  r.fecha = new Date().toISOString();
+  r.empresa = cfg.EMPRESA;
+  r.telEmpresa = cfg.TELEFONO;
+
+  // PDF en Drive, visible para cualquiera con el link
+  let pdfUrl = '';
+  try {
+    const html = htmlPdf_(r);
+    const blob = Utilities.newBlob(html, 'text/html', 'r.html').getAs('application/pdf')
+      .setName('Reporte ' + r.cliente.nombre + ' ' + r.fecha.slice(0, 10) + '.pdf');
+    const carpeta = cfg.CARPETA_PDF ? DriveApp.getFolderById(cfg.CARPETA_PDF) : DriveApp.getRootFolder();
+    const file = carpeta.createFile(blob);
+    file.setSharing(DriveApp.Access.ANYONE_WITH_LINK, DriveApp.Permission.VIEW);
+    pdfUrl = file.getUrl();
+  } catch (err) {
+    console.error('No se pudo generar el PDF: ' + err);
+  }
+  r.pdfUrl = pdfUrl;
+
+  const fila = {
+    id: r.id, fecha: r.fecha, clienteId: r.cliente.id, equipoId: r.equipo.id,
+    cliente: r.cliente.nombre, equipo: r.equipoDesc, tecnico: r.tecnico,
+    servicio: r.servicio, estadoGeneral: r.estadoGeneral, proximaVisita: r.proximaVisita || '',
+    pdfUrl: pdfUrl, json: JSON.stringify(r),
+  };
+  append_('Reportes', fila);
+  return { id: r.id, fecha: r.fecha, pdfUrl: pdfUrl, webUrl: ScriptApp.getService().getUrl() };
+}
+
+/** Pública: la usa el cliente al abrir el link del reporte. Solo devuelve ESE reporte. */
+function getReporte(id) {
+  if (!id || String(id).length < 20) return null;
+  const sh = SpreadsheetApp.getActive().getSheetByName('Reportes');
+  const datos = sh.getDataRange().getValues();
+  const h = datos[0];
+  const iId = h.indexOf('id'), iJson = h.indexOf('json');
+  for (let i = 1; i < datos.length; i++) {
+    if (String(datos[i][iId]) === String(id)) return JSON.parse(datos[i][iJson]);
+  }
+  return null;
+}
+
+/* ---------- Helpers ---------- */
+
+function checkPin_(pin) {
+  if (!login(pin)) throw new Error('PIN incorrecto');
+}
+
+function config_() {
+  const sh = SpreadsheetApp.getActive().getSheetByName('Config');
+  const out = {};
+  if (!sh) return out;
+  sh.getDataRange().getValues().forEach(function (f) { if (f[0]) out[f[0]] = String(f[1]); });
+  return out;
+}
+
+function setConfig_(k, v) {
+  const sh = SpreadsheetApp.getActive().getSheetByName('Config');
+  const datos = sh.getDataRange().getValues();
+  for (let i = 0; i < datos.length; i++) {
+    if (datos[i][0] === k) { sh.getRange(i + 1, 2).setValue(v); return; }
+  }
+  sh.appendRow([k, v]);
+}
+
+function filas_(nombre) {
+  const sh = SpreadsheetApp.getActive().getSheetByName(nombre);
+  const datos = sh.getDataRange().getDisplayValues();
+  const h = datos.shift();
+  return datos.filter(function (f) { return f[0]; }).map(function (f) {
+    const o = {};
+    h.forEach(function (k, i) { o[k] = f[i]; });
+    return o;
+  });
+}
+
+function append_(nombre, obj) {
+  const sh = SpreadsheetApp.getActive().getSheetByName(nombre);
+  sh.appendRow(HOJAS[nombre].map(function (k) { return obj[k] == null ? '' : String(obj[k]); }));
+}
+
+function upsert_(nombre, obj) {
+  const lock = LockService.getScriptLock();
+  lock.waitLock(10000);
+  try {
+    const sh = SpreadsheetApp.getActive().getSheetByName(nombre);
+    if (!obj.id) {
+      obj.id = Utilities.getUuid().slice(0, 8);
+      obj.creado = new Date().toISOString();
+      append_(nombre, obj);
+      return obj;
+    }
+    const ids = sh.getRange(1, 1, sh.getLastRow(), 1).getValues();
+    for (let i = 1; i < ids.length; i++) {
+      if (String(ids[i][0]) === String(obj.id)) {
+        const fila = HOJAS[nombre].map(function (k) { return obj[k] == null ? '' : String(obj[k]); });
+        sh.getRange(i + 1, 1, 1, fila.length).setValues([fila]);
+        return obj;
+      }
+    }
+    append_(nombre, obj);
+    return obj;
+  } finally {
+    lock.releaseLock();
+  }
+}
+
+function esc_(s) {
+  return String(s == null ? '' : s).replace(/[&<>"]/g, function (c) {
+    return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c];
+  });
+}
+
+/** HTML simple para convertir a PDF (Drive no dibuja SVG, va en tablas). */
+function htmlPdf_(r) {
+  const col = { OK: '#1e7d3c', Limpiado: '#1f5fbf', Ajustado: '#0f7c7c', Falla: '#c0262d', Reemplazado: '#b75a00', 'No aplica': '#777', 'Sin revisar': '#999' };
+  function tabla(titulo, lista) {
+    if (!lista || !lista.length) return '';
+    return '<h3>' + titulo + '</h3><table><tr><th>Parte</th><th>Estado</th><th>Nota</th></tr>' +
+      lista.map(function (p) {
+        return '<tr><td>' + esc_(p.nombre) + '</td><td style="color:' + (col[p.estado] || '#333') +
+          ';font-weight:bold">' + esc_(p.estado) + '</td><td>' + esc_(p.nota) + '</td></tr>';
+      }).join('') + '</table>';
+  }
+  const med = (r.mediciones || []).filter(function (m) { return m.valor !== ''; });
+  const fecha = Utilities.formatDate(new Date(r.fecha), 'America/Argentina/Buenos_Aires', 'dd/MM/yyyy HH:mm');
+  return '<html><head><meta charset="utf-8"><style>' +
+    'body{font-family:Arial,sans-serif;font-size:11px;color:#222}h1{font-size:18px;margin:0}' +
+    'h2{font-size:14px;margin:14px 0 4px}h3{font-size:12px;margin:12px 0 4px}' +
+    'table{width:100%;border-collapse:collapse}td,th{border:1px solid #ccc;padding:4px;text-align:left;vertical-align:top}' +
+    'th{background:#eee}.box{border:1px solid #ccc;padding:6px;margin-top:4px}</style></head><body>' +
+    '<h1>' + esc_(r.empresa) + '</h1><div>' + esc_(r.telEmpresa) + '</div>' +
+    '<h2>Reporte de ' + esc_(r.servicio).toLowerCase() + ' — ' + fecha + '</h2>' +
+    '<table><tr><th>Cliente</th><td>' + esc_(r.cliente.nombre) + '<br>' + esc_(r.cliente.direccion) + '</td>' +
+    '<th>Equipo</th><td>' + esc_(r.equipoDesc) + '<br>Ubicación: ' + esc_(r.equipo.ubicacion) +
+    '<br>Serie: ' + esc_(r.equipo.serie) + '</td></tr>' +
+    '<tr><th>Técnico</th><td>' + esc_(r.tecnico) + '</td><th>Estado general</th><td><b>' + esc_(r.estadoGeneral) + '</b></td></tr></table>' +
+    tabla('Unidad interior', r.partesInt) + tabla('Unidad exterior', r.partesExt) +
+    (med.length ? '<h3>Mediciones</h3><table>' + med.map(function (m) {
+      return '<tr><td>' + esc_(m.nombre) + '</td><td>' + esc_(m.valor) + ' ' + esc_(m.unidad) + '</td></tr>';
+    }).join('') + '</table>' : '') +
+    (r.trabajo ? '<h3>Trabajo realizado</h3><div class="box">' + esc_(r.trabajo) + '</div>' : '') +
+    (r.materiales ? '<h3>Materiales / repuestos</h3><div class="box">' + esc_(r.materiales) + '</div>' : '') +
+    (r.observaciones ? '<h3>Observaciones</h3><div class="box">' + esc_(r.observaciones) + '</div>' : '') +
+    (r.recomendaciones ? '<h3>Recomendaciones</h3><div class="box">' + esc_(r.recomendaciones) + '</div>' : '') +
+    (r.proximaVisita ? '<h3>Próximo mantenimiento sugerido</h3><div class="box">' + esc_(r.proximaVisita) + '</div>' : '') +
+    '</body></html>';
+}

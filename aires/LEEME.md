@@ -1,0 +1,37 @@
+# App de mantenimiento de aires acondicionados
+
+Web app para el celular del técnico. Gratis: corre en Google Apps Script y guarda todo en una planilla de Google Sheets.
+
+- **Clientes** con sus equipos (tipo, inverter sí/no, marca, modelo, capacidad, refrigerante, serie, ubicación).
+- **Nuevo service** en 4 pasos: cliente/equipo → revisión sobre el dibujo (interior y exterior) → mediciones y trabajo → cierre.
+- Tipos con dibujo propio: split de pared, cassette, piso-techo, baja silueta/ductos, multi split/VRF, central/roof-top, ventana. Las partes cambian según sea inverter u on/off.
+- **Reporte**: queda en la planilla, se genera el PDF en Drive y sale por WhatsApp con dos links: la versión web (el cliente la abre sin loguearse) y el PDF.
+- El técnico entra con un PIN. Un cliente solo puede ver su propio reporte, con un link que no se puede adivinar.
+
+## Instalación (una sola vez, ~10 minutos)
+
+1. Creá una planilla nueva en Google Sheets (con la cuenta de Google de la empresa).
+2. Menú **Extensiones → Apps Script**.
+3. En `Code.gs` borrá lo que haya y pegá el contenido de `Code.gs` de esta carpeta.
+4. Botón **+** → **HTML** → nombre `Index` (sin `.html`) → pegá el contenido de `Index.html`.
+5. Guardá. Arriba elegí la función `setup` y tocá **▶ Ejecutar**. Aceptá los permisos (Google avisa "app no verificada": **Configuración avanzada → Ir a…**). Esto crea las hojas `Clientes`, `Equipos`, `Reportes`, `Config` y una carpeta en Drive para los PDF.
+6. En la hoja **Config** cambiá:
+   - `EMPRESA`: nombre que sale en los reportes.
+   - `TELEFONO`: el de la empresa (sale en el reporte).
+   - `PIN`: **cambiá el 1234**.
+7. En Apps Script: **Implementar → Nueva implementación → tipo: Aplicación web**
+   - Ejecutar como: **Yo**
+   - Quién tiene acceso: **Cualquier usuario** (si no, el cliente no puede abrir su reporte)
+8. Copiá la URL que te da (termina en `/exec`). Esa es la app.
+9. En el celular del técnico abrí la URL en Chrome → menú ⋮ → **Agregar a la pantalla principal**.
+
+### Cuando cambies el código
+**Implementar → Gestionar implementaciones → ✎ → Versión: Nueva versión → Implementar.** Así la URL sigue siendo la misma.
+
+## Para tener en cuenta
+
+- **Teléfono de WhatsApp**: cargalo con código de área sin 0 ni 15 (ej: `1145678901`). La app agrega el `549`.
+- **Arriba de la app**, Google muestra un cartel "Esta aplicación fue creada por un usuario de Google Apps Script". No se puede sacar en la versión gratis.
+- **Hace falta internet** para guardar. Si se corta la señal en medio del service, lo cargado queda guardado en el celular como borrador y se puede seguir después.
+- **Límites gratis de Google**: alcanzan de sobra para una empresa chica (miles de reportes).
+- **Modo demo**: si abrís `Index.html` directo en el navegador (sin Apps Script) funciona con datos de prueba, PIN `1234`.
