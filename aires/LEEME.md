@@ -4,7 +4,7 @@ Web app para el celular del técnico. Gratis: corre en Google Apps Script y guar
 
 - **Clientes** con sus equipos (tipo, inverter sí/no, marca, modelo, capacidad, refrigerante, serie, ubicación).
 - **Nuevo service** en 4 pasos: cliente/equipo → revisión sobre el dibujo (interior y exterior) → mediciones y trabajo → cierre.
-- Tipos con dibujo propio: split de pared, cassette, piso-techo, baja silueta/ductos, multi split/VRF, central/roof-top, ventana. Las partes cambian según sea inverter u on/off.
+- Tipos con dibujo propio: split de pared, cassette, piso-techo, baja silueta/ductos, multi split/VRF, central/roof-top, ventana, autocontenido (por aire) y autocontenido con torre de enfriamiento (por agua). Las partes cambian según sea inverter u on/off.
 - **Reporte**: queda en la planilla, se genera el PDF en Drive y sale por WhatsApp con dos links: la versión web (el cliente la abre sin loguearse) y el PDF.
 - El técnico entra con un PIN. Un cliente solo puede ver su propio reporte, con un link que no se puede adivinar.
 

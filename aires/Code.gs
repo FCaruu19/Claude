@@ -231,7 +231,7 @@ function htmlPdf_(r) {
     '<th>Equipo</th><td>' + esc_(r.equipoDesc) + '<br>Ubicación: ' + esc_(r.equipo.ubicacion) +
     '<br>Serie: ' + esc_(r.equipo.serie) + '</td></tr>' +
     '<tr><th>Técnico</th><td>' + esc_(r.tecnico) + '</td><th>Estado general</th><td><b>' + esc_(r.estadoGeneral) + '</b></td></tr></table>' +
-    tabla('Unidad interior', r.partesInt) + tabla('Unidad exterior', r.partesExt) +
+    tabla(r.tituloInt || 'Unidad interior', r.partesInt) + tabla(r.tituloExt || 'Unidad exterior', r.partesExt) +
     (med.length ? '<h3>Mediciones</h3><table>' + med.map(function (m) {
       return '<tr><td>' + esc_(m.nombre) + '</td><td>' + esc_(m.valor) + ' ' + esc_(m.unidad) + '</td></tr>';
     }).join('') + '</table>' : '') +

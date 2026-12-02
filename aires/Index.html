@@ -130,6 +130,20 @@ const P = {
   panel:['Panel / rejilla','Limpieza, fijación'],
   conductos:['Conductos y rejas','Aislación, pérdidas de aire'],
   correa:['Correa y poleas','Tensión, desgaste'],
+  condAgua:['Condensador multitubular (agua)','Desincrustar y limpiar tubos'],
+  tablero:['Tablero eléctrico','Contactores, térmicas, ajuste de borneras'],
+  ventTorre:['Ventilador de la torre','Aspas, balanceo, vibraciones'],
+  motorTorre:['Motor de la torre','Rodamientos, consumo, aislación'],
+  relleno:['Relleno','Incrustaciones, algas, roturas'],
+  distribucion:['Distribución de agua / picos','Picos tapados, reparto parejo'],
+  eliminadores:['Eliminadores de gotas','Estado, arrastre de agua'],
+  batea:['Batea / pileta','Limpieza, barros, pérdidas'],
+  flotante:['Flotante / reposición de agua','Nivel, válvula de llenado'],
+  bombaAgua:['Bomba de agua de condensación','Sello, rodamientos, consumo'],
+  filtroAgua:['Filtro de agua (canasto)','Limpieza'],
+  tratamiento:['Tratamiento de agua','Dosificación, purga, algas, Legionella'],
+  canAgua:['Cañerías y válvulas de agua','Pérdidas, aislación, válvulas'],
+  estructura:['Estructura / carcasa de la torre','Óxido, fijaciones'],
   serpCond:['Serpentina condensadora','Limpieza, aletas'],
   ventExt:['Hélice ventilador exterior','Estado, fijación'],
   motorExt:['Motor ventilador exterior','Rodamientos, consumo'],
@@ -156,7 +170,9 @@ const TIPOS = {
   ducto:    {n:'Baja silueta / ductos', int:'ducto', ext:'cond'},
   multi:    {n:'Multi split / VRF', int:'pared', ext:'grande'},
   central:  {n:'Central / Roof-top', int:'ducto', ext:'grande', correa:true},
-  ventana:  {n:'Ventana / compacto', int:'ventanaInt', ext:'ventanaExt'},
+  ventana:  {n:'Ventana / compacto', int:'ventanaInt', ext:'ventanaExt', li:'Lado interior', le:'Lado exterior'},
+  auto:     {n:'Autocontenido (condensado por aire)', int:'autoEvap', ext:'grande', correa:true, li:'Sección evaporadora', le:'Sección condensadora'},
+  torre:    {n:'Autocontenido con torre de enfriamiento (agua)', int:'autoAgua', ext:'torre', correa:true, li:'Equipo autocontenido', le:'Torre de enfriamiento'},
 };
 
 const ESTADOS = [
@@ -170,7 +186,12 @@ const MEDICIONES = [
   ['pBaja','Presión baja','psi'],['pAlta','Presión alta','psi'],
   ['tAmb','Temp. ambiente','°C'],['tSal','Temp. aire salida','°C'],
   ['tExt','Temp. exterior','°C'],['gas','Refrigerante agregado','g'],
+  ['tAguaE','Temp. agua entrada condensador','°C',['torre']],['tAguaS','Temp. agua salida condensador','°C',['torre']],
+  ['pAgua','Presión bomba de agua','kg/cm²',['torre']],['consBomba','Consumo bomba de agua','A',['torre']],
+  ['consTorre','Consumo motor torre','A',['torre']],
 ];
+const etiquetas = tipo => { const t = TIPOS[tipo] || TIPOS.pared; return [t.li || 'Unidad interior', t.le || 'Unidad exterior']; };
+const medsDe = tipo => MEDICIONES.filter(m => !m[3] || m[3].includes(tipo));
 const SERVICIOS = ['Mantenimiento preventivo','Reparación','Instalación','Diagnóstico','Limpieza'];
 const GENERAL = ['Funciona correctamente','Funciona con observaciones','Requiere reparación','Fuera de servicio'];
 
@@ -270,6 +291,61 @@ const DIAG = {
     pts:[['ventExt',100,44],['motorExt',270,48],['serpCond',200,99],['compresor',90,180],['carter',140,200],['capComp',250,160],['capVent',280,160],
          ['contactor',310,160],['placaInv',250,160],['sensoresExt',310,160],['valv4v',200,152],['filtroDesh',200,186],['presostatos',232,200],
          ['valvServ',376,184],['canerias',382,212],['electrica',290,198],['soportes',60,226]]},
+  autoEvap:{svg:`
+    <rect class="m" x="160" y="4" width="80" height="14"/><text class="t" x="246" y="14">inyección</text>
+    <rect class="b" x="120" y="18" width="160" height="222" rx="6"/>
+    <circle class="m" cx="185" cy="66" r="32"/>${grillC(185,66,28)}
+    <circle class="m" cx="252" cy="84" r="14"/>
+    <path class="l" d="M185 40 L252 72 M185 92 L252 96" stroke-width="2"/>
+    <rect class="c" x="132" y="112" width="136" height="40"/>${fins(132,112,136,40,5)}
+    <rect class="b" x="132" y="158" width="136" height="14"/>${fins(132,158,136,14,4)}
+    <rect class="m" x="132" y="176" width="136" height="8" rx="2"/>
+    <rect class="m" x="138" y="192" width="64" height="40" rx="3"/>
+    <path class="l" d="M268 182 H330 V245" stroke-width="5"/>
+    <path class="b" d="M60 150 H120 V200 H60Z"/>${hfins(60,150,60,50,7)}<text class="t" x="60" y="144">retorno</text>
+    <rect class="b" x="40" y="60" width="32" height="46" rx="5"/><rect class="m" x="46" y="68" width="20" height="10" rx="2"/>`,
+    pts:[['conductos',200,11],['turbina',185,66],['motorInt',252,84],['correa',222,50],['evap',200,132],['filtros',90,175],
+         ['bandeja',240,180],['drenaje',330,222],['tablero',170,212],['sensoresInt',140,132],['control',56,92],['carcasa',270,30]]},
+  autoAgua:{svg:`
+    <rect class="m" x="70" y="4" width="70" height="14"/><text class="t" x="146" y="14">inyección</text>
+    <rect class="b" x="40" y="18" width="300" height="222" rx="6"/>
+    <circle class="m" cx="100" cy="62" r="30"/>${grillC(100,62,26)}
+    <circle class="m" cx="160" cy="80" r="13"/><path class="l" d="M100 36 L160 68 M100 88 L160 92" stroke-width="2"/>
+    <rect class="c" x="52" y="104" width="140" height="34"/>${fins(52,104,140,34,5)}
+    <rect class="b" x="52" y="142" width="140" height="12"/>${fins(52,142,140,12,4)}
+    <rect class="m" x="52" y="157" width="140" height="7" rx="2"/>
+    <line class="l" x1="204" y1="24" x2="204" y2="234" stroke-dasharray="4 4"/>
+    <rect class="m" x="216" y="30" width="112" height="44" rx="3"/>
+    <rect class="m" x="222" y="92" width="40" height="64" rx="16"/><rect class="m" x="272" y="92" width="40" height="64" rx="16"/>
+    <rect class="c" x="60" y="178" width="250" height="40" rx="20"/>${fins(80,178,210,40,10)}
+    <path class="l" d="M310 188 H398 M310 208 H398" stroke-width="6"/>
+    <text class="t" x="346" y="182">agua torre</text>
+    <path class="l" d="M58 164 V200 H40" stroke-width="4"/>`,
+    pts:[['turbina',100,62],['motorInt',160,80],['correa',135,48],['evap',122,121],['filtros',90,148],['bandeja',170,160],['drenaje',48,186],
+         ['tablero',272,52],['compresor',242,124],['carter',292,148],['contactor',230,40],['capComp',316,40],['placaInv',230,40],['presostatos',316,64],
+         ['condAgua',185,198],['filtroDesh',292,106],['valvServ',225,168],['canAgua',380,198],['control',260,232]]},
+  torre:{svg:`
+    <path class="b" d="M150 20 H250 L244 48 H156Z"/>
+    <ellipse class="m" cx="200" cy="22" rx="50" ry="8"/>
+    <rect class="m" x="258" y="30" width="34" height="18" rx="4"/><path class="l" d="M258 40 H228" stroke-width="3"/>
+    <rect class="b" x="110" y="48" width="180" height="150" rx="4"/>
+    <rect class="b" x="118" y="56" width="164" height="10"/>${fins(118,56,164,10,6)}
+    <line class="l" x1="118" y1="74" x2="282" y2="74" stroke-width="4"/>
+    ${[130,160,190,220,250,272].map(x=>`<path class="l" d="M${x} 76 l-4 6 M${x} 76 l4 6" stroke-width="1"/>`).join('')}
+    <rect class="c" x="118" y="86" width="164" height="70"/>${fins(118,86,164,70,8)}${hfins(118,86,164,70,10)}
+    <rect class="c" x="114" y="166" width="172" height="28" rx="3" opacity=".7"/>
+    <path class="l" d="M290 80 H340 V120" stroke-width="5"/><text class="t" x="300" y="72">agua caliente</text>
+    <path class="l" d="M286 186 H320" stroke-width="5"/>
+    <rect class="m" x="320" y="176" width="22" height="22" rx="4"/>
+    <path class="l" d="M342 187 H356" stroke-width="5"/>
+    <circle class="m" cx="372" cy="187" r="16"/><rect class="m" x="362" y="205" width="20" height="18" rx="3"/>
+    <path class="l" d="M372 171 V140 H398" stroke-width="5"/>
+    <path class="l" d="M60 120 H96 V172 H114" stroke-width="3"/><circle class="m" cx="104" cy="178" r="6"/>
+    <rect class="b" x="34" y="150" width="40" height="56" rx="6"/><text class="t" x="28" y="222">químicos</text>
+    <rect class="m" x="110" y="198" width="14" height="34"/><rect class="m" x="276" y="198" width="14" height="34"/>`,
+    pts:[['ventTorre',200,30],['motorTorre',275,39],['correa',238,52],['eliminadores',150,61],['distribucion',250,80],['relleno',200,120],
+         ['batea',200,180],['flotante',104,160],['filtroAgua',331,166],['bombaAgua',372,187],['canAgua',340,100],['tratamiento',54,178],
+         ['electrica',372,232],['estructura',117,215]]},
   ventanaExt:{svg:`
     <rect class="l" x="20" y="20" width="360" height="215" stroke-dasharray="6 5"/><text class="t" x="26" y="34">vista exterior</text>
     <rect class="b" x="70" y="45" width="260" height="170" rx="8"/>
@@ -283,7 +359,8 @@ const DIAG = {
 function duo(tipo){
   const t = TIPOS[tipo] || TIPOS.pared, ven = tipo === 'ventana';
   const fig = (key, cap) => `<figure><svg class="diag" viewBox="0 0 400 250" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="${cap}">${DIAG[key].svg}</svg><figcaption>${cap}</figcaption></figure>`;
-  return `<div class="duo">${fig(t.int, ven ? 'Lado interior' : 'Unidad interior')}${fig(t.ext, ven ? 'Lado exterior' : 'Unidad exterior')}</div>`;
+  const [li, le] = etiquetas(tipo);
+  return `<div class="duo">${fig(t.int, li)}${fig(t.ext, le)}</div>`;
 }
 
 function partesDe(eq, lado){
@@ -292,11 +369,10 @@ function partesDe(eq, lado){
   const d = DIAG[key];
   const inv = eq.inverter === true || eq.inverter === 'true' || eq.inverter === 'TRUE';
   let ids = d.pts.map(p => p[0]);
-  if (lado === 'ext'){
-    if (inv) ids = ids.filter(i => i !== 'capComp' && i !== 'contactor');
-    else ids = ids.filter(i => i !== 'placaInv' && i !== 'sensoresExt');
-    if (key === 'cond') ids = ids.filter(i => !['presostatos','filtroDesh','carter'].includes(i));
-  } else if (!t.correa) ids = ids.filter(i => i !== 'correa');
+  if (inv) ids = ids.filter(i => i !== 'capComp' && i !== 'contactor');
+  else ids = ids.filter(i => i !== 'placaInv' && i !== 'sensoresExt');
+  if (key === 'cond') ids = ids.filter(i => !['presostatos','filtroDesh','carter'].includes(i));
+  if (!t.correa) ids = ids.filter(i => i !== 'correa');
   return {key, ids, pts: Object.fromEntries(d.pts.map(p => [p[0], [p[1], p[2]]]))};
 }
 
@@ -463,8 +539,8 @@ function vNuevo(){
     const hechas = ids.filter(i => d.partes[S.lado+':'+i]?.estado).length;
     setBar(`<button class="btn sec" data-act="paso" data-n="1">‹ Atrás</button><button class="btn" data-act="paso" data-n="3">Siguiente ›</button>`);
     return steps + `<h2>2. Revisión del equipo</h2>${cab}
-      <div class="seg" style="margin-bottom:10px"><button class="${S.lado==='int'?'on':''}" data-act="lado" data-v="int">Unidad interior ${conteo(e,'int')}</button>
-        <button class="${S.lado==='ext'?'on':''}" data-act="lado" data-v="ext">Unidad exterior ${conteo(e,'ext')}</button></div>
+      <div class="seg" style="margin-bottom:10px"><button class="${S.lado==='int'?'on':''}" data-act="lado" data-v="int">${etiquetas(e.tipo)[0]} ${conteo(e,'int')}</button>
+        <button class="${S.lado==='ext'?'on':''}" data-act="lado" data-v="ext">${etiquetas(e.tipo)[1]} ${conteo(e,'ext')}</button></div>
       <div class="card"><div id="diag"></div>
         <div class="legend">${ESTADOS.map(x=>`<span><i style="background:var(${x[1]})"></i>${x[0]}</span>`).join('')}<span><i style="background:var(--sin)"></i>Sin revisar</span></div>
         <p class="mute" style="margin:4px 0 0">Tocá un número del dibujo o una parte de la lista.</p></div>
@@ -480,7 +556,7 @@ function vNuevo(){
     return steps + `<h2>3. Mediciones y trabajo</h2>${cab}
       <div class="card"><label>Tipo de servicio</label><select data-f="servicio">${SERVICIOS.map(s=>`<option ${s===d.servicio?'selected':''}>${s}</option>`).join('')}</select>
       <h3>Mediciones <span class="mute">(opcional)</span></h3>
-      <div class="grid2">${MEDICIONES.map(([k,n,u])=>`<div><label>${n} (${u})</label><input inputmode="decimal" data-m="${k}" value="${esc(d.med[k]||'')}"></div>`).join('')}</div>
+      <div class="grid2">${medsDe(e.tipo).map(([k,n,u])=>`<div><label>${n} (${u})</label><input inputmode="decimal" data-m="${k}" value="${esc(d.med[k]||'')}"></div>`).join('')}</div>
       <p class="mute" id="dtInfo">${isNaN(dt) ? 'Cargá temp. ambiente y salida para ver el salto térmico.' : infoDT(dt)}</p></div>
       <div class="card">
         <label>Trabajo realizado</label><textarea data-f="trabajo" placeholder="Ej: limpieza completa de unidad interior y exterior, lavado de filtros…">${esc(d.trabajo)}</textarea>
@@ -574,7 +650,7 @@ function htmlReporte(r){
     <table><tr><th>Cliente</th><td>${esc(r.cliente.nombre)}<div class="mute">${esc(r.cliente.direccion||'')}</div></td></tr>
       <tr><th>Equipo</th><td>${esc(r.equipoDesc)}<div class="mute">${esc([r.equipo.ubicacion, r.equipo.capacidad, r.equipo.refrigerante, r.equipo.serie && 'Serie '+r.equipo.serie].filter(Boolean).join(' · '))}</div></td></tr>
       <tr><th>Técnico</th><td>${esc(r.tecnico||'—')}</td></tr></table>
-    ${tabla('Unidad interior', r.partesInt)}${tabla('Unidad exterior', r.partesExt)}
+    ${tabla(r.tituloInt || 'Unidad interior', r.partesInt)}${tabla(r.tituloExt || 'Unidad exterior', r.partesExt)}
     ${med.length ? `<h3>Mediciones</h3><table>${med.map(m=>`<tr><th>${esc(m.nombre)}</th><td>${esc(m.valor)} ${esc(m.unidad)}</td></tr>`).join('')}</table>` : ''}
     ${bloque('Trabajo realizado', r.trabajo)}${bloque('Materiales / repuestos', r.materiales)}
     ${bloque('Observaciones', r.observaciones)}${bloque('Recomendaciones', r.recomendaciones)}${bloque('Próximo mantenimiento sugerido', r.proximaVisita)}
@@ -613,7 +689,8 @@ async function guardarReporte(btn){
   const lista = lado => partesDe(e, lado).ids.map(id => ({id, nombre:P[id][0], estado:d.partes[lado+':'+id]?.estado || 'Sin revisar', nota:d.partes[lado+':'+id]?.nota || ''}));
   const r = {cliente:{...c}, equipo:{...e}, equipoDesc: descEquipo(e), servicio:d.servicio, estadoGeneral:d.estadoGeneral,
     partesInt: lista('int'), partesExt: lista('ext'),
-    mediciones: MEDICIONES.map(([k,n,u]) => ({nombre:n, unidad:u, valor:(d.med[k]||'').trim()})),
+    tituloInt: etiquetas(e.tipo)[0], tituloExt: etiquetas(e.tipo)[1],
+    mediciones: medsDe(e.tipo).map(([k,n,u]) => ({nombre:n, unidad:u, valor:(d.med[k]||'').trim()})),
     trabajo:d.trabajo, materiales:d.materiales, observaciones:d.observaciones, recomendaciones:d.recomendaciones,
     proximaVisita:d.proximaVisita, tecnico:d.tecnico};
   btn.disabled = true; btn.textContent = 'Guardando…';
