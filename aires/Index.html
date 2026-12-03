@@ -31,7 +31,7 @@ header{position:sticky;top:0;z-index:5;background:var(--brand);color:var(--brand
 header h1{font-size:18px;margin:0;flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 header button{background:transparent;border:1px solid currentColor;color:inherit;border-radius:8px;padding:4px 10px;font-size:14px}
 nav{display:flex;background:var(--card);border-bottom:1px solid var(--line);position:sticky;top:48px;z-index:4}
-nav button{flex:1;border:0;background:none;padding:12px 4px;font-weight:600;color:var(--mute);border-bottom:3px solid transparent}
+nav button{flex:1;border:0;background:none;padding:12px 2px;font-size:15px;font-weight:600;color:var(--mute);border-bottom:3px solid transparent}
 nav button.on{color:var(--brand);border-bottom-color:var(--brand)}
 main{max-width:720px;margin:0 auto;padding:16px 16px 110px}
 .card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px;margin-bottom:12px}
@@ -79,6 +79,15 @@ textarea{min-height:76px;resize:vertical}
 .duo{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:8px;margin:10px 0 0}
 .duo figure{margin:0;background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:6px 6px 4px}
 .duo figcaption{font-size:12px;font-weight:700;color:var(--mute);text-align:center;margin-top:2px}
+.probs{display:grid;grid-template-columns:repeat(auto-fill,minmax(140px,1fr));gap:8px}
+.probs button{display:flex;flex-direction:column;align-items:center;gap:4px;border:2px solid var(--line);background:var(--card);border-radius:14px;padding:14px 8px;font-weight:700;font-size:14px;line-height:1.2;min-height:92px;text-align:center}
+.probs button .ic{font-size:28px;line-height:1}
+.probs button.on{border-color:var(--brand);background:var(--soft);color:var(--brand)}
+.chips{display:flex;flex-wrap:wrap;gap:8px}
+.chips button{border:2px solid var(--line);background:var(--card);border-radius:99px;padding:10px 14px;font-weight:700;font-size:14px}
+.chips button.on{border-color:var(--brand);background:var(--soft);color:var(--brand)}
+.badge{display:inline-block;min-width:20px;padding:0 6px;border-radius:99px;background:var(--falla);color:#fff;font-size:12px;line-height:20px;margin-left:4px}
+.tag{display:inline-block;font-size:13px;font-weight:600;padding:3px 9px;border-radius:99px;background:var(--bg);border:1px solid var(--line);margin:2px 4px 2px 0}
 .legend{display:flex;flex-wrap:wrap;gap:6px 12px;font-size:12px;color:var(--mute);margin:8px 0}
 .legend i{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:4px;vertical-align:-1px}
 /* Hoja inferior */
@@ -105,8 +114,9 @@ textarea{min-height:76px;resize:vertical}
 <header><h1 id="titulo">Service de Aires</h1><span id="hdrBtn"></span></header>
 <nav id="nav" hidden>
   <button data-act="go" data-v="clientes">Clientes</button>
-  <button data-act="go" data-v="nuevo">Nuevo service</button>
+  <button data-act="go" data-v="nuevo">Service</button>
   <button data-act="go" data-v="reportes">Reportes</button>
+  <button data-act="go" data-v="pedidos">Pedidos<span id="navBadge"></span></button>
 </nav>
 <main id="app"><p class="mute center">Cargando…</p></main>
 <div id="bar"></div>
@@ -192,6 +202,18 @@ const MEDICIONES = [
 ];
 const etiquetas = tipo => { const t = TIPOS[tipo] || TIPOS.pared; return [t.li || 'Unidad interior', t.le || 'Unidad exterior']; };
 const medsDe = tipo => MEDICIONES.filter(m => !m[3] || m[3].includes(tipo));
+const PROBLEMAS = [
+  ['noEnfria','❄️','No enfría'],['noCalienta','🔥','No calienta'],['enfriaPoco','🌡️','Enfría poco o tarda mucho'],
+  ['noEnciende','⏻','No enciende'],['seApaga','🔁','Se apaga o se prende solo'],['ruido','🔊','Hace ruido'],
+  ['vibra','〰️','Vibra mucho'],['soplaFuerte','💨','Sopla muy fuerte'],['soplaPoco','🍃','Sopla poco aire'],
+  ['gotea','💧','Gotea agua adentro'],['olor','👃','Tiene olor feo'],['hielo','🧊','Se congela o tiene hielo'],
+  ['error','⚠️','Muestra un error o titila una luz'],['termica','⚡','Salta la térmica o corta la luz'],
+  ['control','📱','El control no anda'],['exterior','🏠','La unidad de afuera no arranca'],
+  ['service','🧽','Quiero un mantenimiento o limpieza'],['otro','❓','Otro problema'],
+];
+const DESDE = ['Hoy','Esta semana','Hace más tiempo'];
+const URGENCIA = ['Es urgente','Puede esperar unos días'];
+const EST_PEDIDO = ['Nuevo','Agendado','Resuelto'];
 const SERVICIOS = ['Mantenimiento preventivo','Reparación','Instalación','Diagnóstico','Limpieza'];
 const GENERAL = ['Funciona correctamente','Funciona con observaciones','Requiere reparación','Fuera de servicio'];
 
@@ -397,10 +419,18 @@ const DEMO = {
       {id:'e1',clienteId:'c1',tipo:'pisotecho',inverter:false,ubicacion:'Salón',marca:'Surrey',modelo:'Piso-techo 15000',capacidad:'15000 fg',refrigerante:'R410A',serie:'',notas:''},
       {id:'e2',clienteId:'c1',tipo:'pared',inverter:true,ubicacion:'Oficina',marca:'BGH',modelo:'Silent Air Inverter',capacidad:'3000 fg',refrigerante:'R32',serie:'',notas:''},
       {id:'e3',clienteId:'c2',tipo:'pared',inverter:false,ubicacion:'Dormitorio',marca:'Philco',modelo:'PHS32',capacidad:'2750 fg',refrigerante:'R410A',serie:'',notas:''}],
-    reportes:[], full:{}}; return MEM; },
+    reportes:[], full:{}, pedidos:[
+      {id:'p1',fecha:new Date(Date.now()-3600e3).toISOString(),estado:'Nuevo',nombre:'Laura Gómez',telefono:'1155554321',direccion:'Belgrano 1200, Morón',
+       tipo:'Split de pared',ubicacion:'Dormitorio',marca:'Samsung',problemas:'No enfría | Gotea agua adentro',desde:'Esta semana',urgencia:'Es urgente',comentario:'Prende pero tira aire normal'},
+      {id:'p2',fecha:new Date(Date.now()-86400e3).toISOString(),estado:'Nuevo',nombre:'Juan Pérez',telefono:'1132109876',direccion:'Mitre 220, Ramos Mejía',
+       tipo:'No sé',ubicacion:'Dormitorio',marca:'',problemas:'Hace ruido (afuera)',desde:'Hace más tiempo',urgencia:'Puede esperar unos días',comentario:''}]};
+    if (!MEM.pedidos) MEM.pedidos = []; return MEM; },
   save(){ ls.set('aa_demo_db', MEM); },
   login(pin){ return String(pin) === '1234'; },
-  getData(){ const d = this.db(); return {clientes:d.clientes, equipos:d.equipos, reportes:d.reportes, empresa:'Service de Aires (demo)', telefono:'', webUrl: location.href.split('?')[0]}; },
+  getInfo(){ return {empresa:'Service de Aires (demo)', telefono:''}; },
+  savePedido(p){ const d=this.db(); p.id=uid(8); p.fecha=new Date().toISOString(); p.estado='Nuevo'; d.pedidos.push(p); this.save(); return {id:p.id}; },
+  updatePedido(pin,id,estado){ const p=this.db().pedidos.find(x=>x.id===id); if(p){p.estado=estado; this.save();} return true; },
+  getData(){ const d = this.db(); return {clientes:d.clientes, equipos:d.equipos, reportes:d.reportes, pedidos:d.pedidos, empresa:'Service de Aires (demo)', telefono:'', webUrl: location.href.split('?')[0]}; },
   saveCliente(pin,c){ const d=this.db(); if(!c.id){c.id=uid(4); d.clientes.push(c);} else d.clientes[d.clientes.findIndex(x=>x.id===c.id)]=c; this.save(); return c; },
   saveEquipo(pin,e){ const d=this.db(); if(!e.id){e.id=uid(4); d.equipos.push(e);} else d.equipos[d.equipos.findIndex(x=>x.id===e.id)]=e; this.save(); return e; },
   saveReporte(pin,r){ const d=this.db(); r.id=uid(16); r.fecha=new Date().toISOString(); r.empresa='Service de Aires (demo)'; r.pdfUrl='';
@@ -447,8 +477,10 @@ function render(){
   if (S.publico) return;
   $('#nav').hidden = !S.data;
   document.querySelectorAll('nav button').forEach(b => b.classList.toggle('on', b.dataset.v === S.view || (S.view==='cliente' && b.dataset.v==='clientes') || (S.view==='reporte' && b.dataset.v==='reportes')));
+  const nuevos = (S.data?.pedidos||[]).filter(p => p.estado === 'Nuevo').length;
+  $('#navBadge').innerHTML = nuevos ? `<span class="badge">${nuevos}</span>` : '';
   $('#hdrBtn').innerHTML = S.data ? '<button data-act="salir">Salir</button>' : '';
-  const v = {clientes:vClientes, cliente:vCliente, nuevo:vNuevo, reportes:vReportes, reporte:vReporteTec}[S.view];
+  const v = {clientes:vClientes, cliente:vCliente, nuevo:vNuevo, reportes:vReportes, reporte:vReporteTec, pedidos:vPedidos}[S.view];
   $('#app').innerHTML = v();
   if (S.view === 'nuevo') pintarDiagrama();
 }
@@ -505,6 +537,105 @@ function itemReporte(r){
     <div class="grow"><b>${esc(r.cliente)}</b><div class="mute">${esc(r.equipo)}</div>
     <div class="mute">${fmtFecha(r.fecha)} · ${esc(r.servicio)}</div></div><span class="chev">›</span></div>`;
 }
+
+/* ---------- Pedidos de clientes (técnico) ---------- */
+function clientePorTel(tel){
+  const t = String(tel||'').replace(/\D/g,'').slice(-8);
+  return t.length >= 6 ? S.data.clientes.find(c => String(c.telefono||'').replace(/\D/g,'').slice(-8) === t) : null;
+}
+function vPedidos(){
+  const f = S.param || 'Nuevo';
+  const todos = (S.data.pedidos||[]).slice().sort((a,b)=>b.fecha.localeCompare(a.fecha));
+  const lista = f === 'Todos' ? todos : todos.filter(p => p.estado === f);
+  const link = (S.webUrl || location.href.split('?')[0].split('#')[0]) + '?falla';
+  return `<div class="card"><b>Link para que los clientes avisen una falla</b>
+      <p class="mute" style="margin:4px 0 8px">Ponelo en la bio de Instagram, en tu WhatsApp o en un sticker con QR pegado en cada equipo.</p>
+      <input readonly value="${esc(link)}" style="font-size:14px">
+      <div class="row" style="margin-top:8px"><button class="btn sec grow" data-act="copiar" data-v="${esc(link)}">Copiar link</button>
+      <button class="btn sec grow" data-act="verForm">Ver como cliente</button></div></div>
+    <div class="seg" style="margin-bottom:12px">${[...EST_PEDIDO,'Todos'].map(x=>`<button class="${x===f?'on':''}" data-act="filtroPed" data-v="${x}">${{Nuevo:'Nuevos',Agendado:'Agend.',Resuelto:'Listos',Todos:'Todos'}[x]}${x!=='Todos'?` (${todos.filter(p=>p.estado===x).length})`:''}</button>`).join('')}</div>
+    ${lista.length ? lista.map(cardPedido).join('') : `<div class="card mute center">No hay pedidos ${f==='Todos'?'':f.toLowerCase()+'s'}.</div>`}`;
+}
+function cardPedido(p){
+  const c = clientePorTel(p.telefono), tel = telWA(p.telefono);
+  const msg = `Hola ${p.nombre}! Te escribimos de ${S.data.empresa||''} por el problema que nos avisaste con tu aire (${p.problemas}). ¿Cuándo te queda bien que pasemos?`;
+  const col = {Nuevo:'--falla', Agendado:'--reemp', Resuelto:'--ok'}[p.estado] || '--na';
+  return `<div class="card"><div class="row"><div class="grow"><b>${esc(p.nombre)}</b> <span class="pill" style="background:var(${col});color:#fff">${esc(p.estado)}</span>
+      <div class="mute">${fmtFecha(p.fecha)}${p.urgencia==='Es urgente'?' · <b style="color:var(--falla)">URGENTE</b>':''}</div></div></div>
+    <div style="margin:8px 0">${String(p.problemas||'').split(' | ').map(x=>`<span class="tag">${esc(x)}</span>`).join('')}</div>
+    <div class="mute">${esc([p.tipo && p.tipo!=='No sé' ? p.tipo : '', p.marca, p.ubicacion].filter(Boolean).join(' · ') || 'Equipo sin especificar')}${p.desde?' · desde: '+esc(p.desde.toLowerCase()):''}</div>
+    <div class="mute">📍 ${esc(p.direccion)} · 📞 ${esc(p.telefono)}</div>
+    ${p.comentario ? `<p style="margin:8px 0 0;white-space:pre-wrap">“${esc(p.comentario)}”</p>` : ''}
+    ${c ? `<p class="mute" style="margin:8px 0 0">✔ Cliente cargado: <b>${esc(c.nombre)}</b></p>` : ''}
+    <div class="row" style="margin-top:10px;flex-wrap:wrap">
+      <a class="btn wa grow" target="_blank" href="https://wa.me/${tel}?text=${encodeURIComponent(msg)}">WhatsApp</a>
+      ${c ? `<button class="btn sec grow" data-act="verCli" data-id="${c.id}">Ver cliente</button>`
+          : `<button class="btn sec grow" data-act="cliDesdePed" data-id="${p.id}">Cargar cliente</button>`}
+    </div>
+    <div class="row" style="margin-top:8px">${EST_PEDIDO.filter(x=>x!==p.estado).map(x=>`<button class="btn sec grow" data-act="estPed" data-id="${p.id}" data-v="${x}">${{Nuevo:'Reabrir',Agendado:'Agendar',Resuelto:'Resuelto ✓'}[x]}</button>`).join('')}</div>
+  </div>`;
+}
+
+/* ---------- Formulario público: el cliente avisa una falla ---------- */
+const F = {prob:[], ruido:'', codigo:'', tipo:'No sé', ubicacion:'', marca:'', desde:'', urgencia:'', nombre:'', telefono:'', direccion:'', comentario:'', enviado:null, info:{}, preview:false};
+function renderFalla(){
+  $('#bar').innerHTML = ''; $('#modal').innerHTML = '';
+  $('#titulo').textContent = F.info.empresa || 'Service de aires';
+  if (F.enviado){
+    const p = F.enviado, tel = telWA(F.info.telefono);
+    const msg = `Hola! Soy ${p.nombre}. Les escribo por mi aire acondicionado:\n• ${p.problemas.split(' | ').join('\n• ')}\n`+
+      `${p.tipo!=='No sé'?'Equipo: '+[p.tipo,p.marca].filter(Boolean).join(' ')+'\n':''}${p.ubicacion?'Ubicación: '+p.ubicacion+'\n':''}`+
+      `Desde: ${p.desde.toLowerCase()} · ${p.urgencia}\nDirección: ${p.direccion}\n${p.comentario?'Comentario: '+p.comentario+'\n':''}(Pedido N° ${p.id.slice(0,6).toUpperCase()})`;
+    $('#app').innerHTML = `<div class="card center" style="margin-top:10px"><div class="big">✅</div><h2>¡Recibimos tu aviso!</h2>
+      <p>Para que te respondamos más rápido, mandanos también el mensaje por WhatsApp.</p>
+      <a class="btn wa full" target="_blank" href="https://wa.me/${tel}?text=${encodeURIComponent(msg)}">Enviar por WhatsApp</a>
+      <p class="mute">Número de pedido: <b>${esc(p.id.slice(0,6).toUpperCase())}</b></p>
+      ${F.preview ? '<button class="btn sec full" data-act="salirForm">Volver a la app</button>' : '<button class="btn sec full" data-act="fNuevo">Avisar otro problema</button>'}</div>`;
+    return;
+  }
+  const chip = (grupo, val) => `<button class="${F[grupo]===val?'on':''}" data-act="fSet" data-g="${grupo}" data-v="${esc(val)}">${esc(val)}</button>`;
+  $('#app').innerHTML = `${F.preview ? '<div class="card row"><span class="grow mute">Vista previa: así lo ve el cliente.</span><button class="btn sec" data-act="salirForm">Volver</button></div>' : ''}
+    <h2>¿Qué le pasa a tu aire?</h2><p class="mute" style="margin-top:-6px">Tocá todo lo que notes. Podés elegir más de una opción.</p>
+    <div class="probs">${PROBLEMAS.map(([k,ic,n])=>`<button class="${F.prob.includes(k)?'on':''}" data-act="fProb" data-v="${k}"><span class="ic">${ic}</span>${n}</button>`).join('')}</div>
+    ${F.prob.includes('ruido') ? `<div class="card" style="margin-top:12px"><b>¿Dónde hace ruido?</b><div class="chips" style="margin-top:8px">${['Adentro','Afuera','No sé'].map(x=>chip('ruido',x)).join('')}</div></div>` : ''}
+    ${F.prob.includes('error') ? `<div class="card" style="margin-top:12px"><label style="margin-top:0">¿Qué código o luz muestra?</label><input id="fCodigo" data-ff="codigo" placeholder="Ej: E1, luz verde titila 3 veces" value="${esc(F.codigo)}"></div>` : ''}
+    <h3>¿Desde cuándo?</h3><div class="chips">${DESDE.map(x=>chip('desde',x)).join('')}</div>
+    <h3>¿Qué tan urgente es?</h3><div class="chips">${URGENCIA.map(x=>chip('urgencia',x)).join('')}</div>
+    <h3>Tu equipo <span class="mute">(si sabés)</span></h3>
+    <div class="card"><label style="margin-top:0">Tipo de equipo</label><select id="fTipoF" data-ff="tipo"><option>No sé</option>${Object.values(TIPOS).map(t=>`<option ${t.n===F.tipo?'selected':''}>${t.n}</option>`).join('')}</select>
+      <div class="grid2"><div><label>Marca</label><input data-ff="marca" value="${esc(F.marca)}"></div><div><label>¿Dónde está?</label><input data-ff="ubicacion" placeholder="Living, local…" value="${esc(F.ubicacion)}"></div></div></div>
+    <h3>Tus datos</h3>
+    <div class="card"><label style="margin-top:0">Nombre *</label><input id="fNom" data-ff="nombre" autocomplete="name" value="${esc(F.nombre)}">
+      <label>WhatsApp *</label><input id="fTelC" data-ff="telefono" inputmode="tel" autocomplete="tel" placeholder="Ej: 11 4567 8901" value="${esc(F.telefono)}">
+      <label>Dirección *</label><input id="fDirC" data-ff="direccion" autocomplete="street-address" placeholder="Calle, número, localidad" value="${esc(F.direccion)}">
+      <label>¿Algo más que nos quieras contar?${F.prob.includes('otro')?' *':''}</label><textarea id="fCom" data-ff="comentario">${esc(F.comentario)}</textarea></div>`;
+  $('#bar').innerHTML = `<div class="bar"><button class="btn" data-act="fEnviar">Enviar aviso${F.prob.length?` (${F.prob.length})`:''}</button></div>`;
+}
+async function enviarFalla(btn){
+  const falta = [];
+  if (!F.prob.length) falta.push('qué problema tiene');
+  if (!F.desde) falta.push('desde cuándo');
+  if (!F.urgencia) falta.push('la urgencia');
+  if (!F.nombre.trim()) falta.push('tu nombre');
+  if (String(F.telefono).replace(/\D/g,'').length < 8) falta.push('un WhatsApp válido');
+  if (!F.direccion.trim()) falta.push('la dirección');
+  if (F.prob.includes('otro') && !F.comentario.trim()) falta.push('contarnos el otro problema');
+  if (falta.length) return toast('Falta: ' + falta.join(', '));
+  const problemas = F.prob.map(k => { const n = PROBLEMAS.find(x=>x[0]===k)[2];
+    if (k==='ruido' && F.ruido && F.ruido!=='No sé') return n + ' (' + F.ruido.toLowerCase() + ')';
+    if (k==='error' && F.codigo.trim()) return n + ' (' + F.codigo.trim() + ')';
+    return n; }).join(' | ');
+  const p = {nombre:F.nombre.trim(), telefono:F.telefono.trim(), direccion:F.direccion.trim(), tipo:F.tipo, marca:F.marca.trim(),
+    ubicacion:F.ubicacion.trim(), problemas, desde:F.desde, urgencia:F.urgencia, comentario:F.comentario.trim()};
+  btn.disabled = true; btn.textContent = 'Enviando…';
+  try {
+    const res = await api('savePedido', p);
+    F.enviado = {...p, id:res.id};
+    if (S.data && S.data.pedidos) S.data.pedidos.push({...p, id:res.id, fecha:new Date().toISOString(), estado:'Nuevo'});
+    renderFalla(); window.scrollTo(0,0);
+  } catch(e){ btn.disabled = false; btn.textContent = 'Enviar aviso'; toast('No se pudo enviar: ' + (e.message||e)); }
+}
+function resetFalla(){ Object.assign(F, {prob:[], ruido:'', codigo:'', tipo:'No sé', ubicacion:'', marca:'', desde:'', urgencia:'', comentario:'', enviado:null}); }
 
 function vReportes(){
   const q = (S.param||'').toLowerCase();
@@ -609,8 +740,8 @@ function abrirParte(id){
 }
 
 /* ---------- Formularios cliente / equipo ---------- */
-function formCliente(id, ret){
-  const c = id ? cliente(id) : {nombre:'',telefono:'',direccion:'',notas:''};
+function formCliente(id, ret, pre){
+  const c = id ? cliente(id) : {nombre:'',telefono:'',direccion:'',notas:'', ...(pre||{})};
   $('#modal').innerHTML = `<div class="sheet-bg"><div class="sheet"><h2>${id?'Editar':'Nuevo'} cliente</h2>
     <label>Nombre o razón social *</label><input id="fNombre" value="${esc(c.nombre)}">
     <label>WhatsApp (código de área sin 0 ni 15, ej: 1145678901)</label><input id="fTel" inputmode="tel" value="${esc(c.telefono)}">
@@ -778,6 +909,20 @@ document.addEventListener('click', async ev => {
     case 'guardar': guardarReporte(el); break;
     case 'copiar': try { await navigator.clipboard.writeText(el.dataset.v); toast('Link copiado'); } catch(e){ prompt('Copiá el link:', el.dataset.v); } break;
     case 'imprimir': window.print(); break;
+    case 'filtroPed': S.param = el.dataset.v; render(); break;
+    case 'estPed': {
+      const p = S.data.pedidos.find(x => x.id === id); const antes = p.estado; p.estado = el.dataset.v; render();
+      try { await api('updatePedido', S.pin, id, el.dataset.v); toast('Pedido: ' + el.dataset.v.toLowerCase()); }
+      catch(e){ p.estado = antes; render(); toast('Error: ' + e.message); }
+      break; }
+    case 'cliDesdePed': { const p = S.data.pedidos.find(x => x.id === id);
+      formCliente('', '', {nombre:p.nombre, telefono:String(p.telefono).replace(/\D/g,''), direccion:p.direccion, notas:'Pedido: '+p.problemas}); break; }
+    case 'verForm': S.publico = true; F.preview = true; F.info = {empresa:S.data.empresa, telefono:S.data.telefono}; resetFalla(); $('#nav').hidden = true; $('#hdrBtn').innerHTML=''; renderFalla(); window.scrollTo(0,0); break;
+    case 'salirForm': S.publico = false; F.preview = false; resetFalla(); $('#titulo').textContent = S.data.empresa || 'Service de Aires'; go('pedidos'); break;
+    case 'fProb': { const k = el.dataset.v; F.prob = F.prob.includes(k) ? F.prob.filter(x=>x!==k) : [...F.prob, k]; const y = window.scrollY; renderFalla(); window.scrollTo(0,y); break; }
+    case 'fSet': { F[el.dataset.g] = el.dataset.v; const y = window.scrollY; renderFalla(); window.scrollTo(0,y); break; }
+    case 'fEnviar': enviarFalla(el); break;
+    case 'fNuevo': resetFalla(); renderFalla(); window.scrollTo(0,0); break;
   }
 });
 function siguienteParte(id){
@@ -790,6 +935,7 @@ document.addEventListener('input', ev => {
   if (t.id === 'buscar' || t.id === 'buscarRep'){
     S.param = t.value; const pos = t.selectionStart; render(); const n = $('#'+t.id); n.focus(); n.setSelectionRange(pos,pos); return;
   }
+  if (t.dataset.ff){ F[t.dataset.ff] = t.value; return; }
   if (!S.draft) return;
   if (t.dataset.f){ S.draft[t.dataset.f] = t.value; guardarDraft(); }
   if (t.dataset.m){ S.draft.med[t.dataset.m] = t.value; guardarDraft();
@@ -797,6 +943,7 @@ document.addEventListener('input', ev => {
 });
 document.addEventListener('change', ev => {
   const t = ev.target;
+  if (t.dataset.ff){ F[t.dataset.ff] = t.value; }
   if (t.id === 'fTipo'){ $('#fPrev').innerHTML = duo(t.value); }
   if (t.id === 'dCli'){ S.draft.clienteId = t.value; S.draft.equipoId = ''; guardarDraft(); render(); }
   if (t.tagName === 'SELECT' && t.dataset.f && S.draft){ S.draft[t.dataset.f] = t.value; guardarDraft(); }
@@ -809,6 +956,11 @@ async function init(){
     if (IS_GAS && google.script.url) google.script.url.getLocation(loc => ok(loc.parameter || {}));
     else ok(Object.fromEntries(new URLSearchParams(location.search)));
   });
+  if ('falla' in params || location.hash === '#falla'){
+    S.publico = true; $('#nav').hidden = true;
+    try { F.info = await api('getInfo'); } catch(e){ F.info = {}; }
+    renderFalla(); return;
+  }
   if (params.r){
     // Vista pública para el cliente
     S.publico = true; $('#nav').hidden = true;

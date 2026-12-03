@@ -10,6 +10,8 @@ const HOJAS = {
   Clientes: ['id', 'nombre', 'telefono', 'direccion', 'notas', 'creado'],
   Equipos: ['id', 'clienteId', 'tipo', 'inverter', 'ubicacion', 'marca', 'modelo',
     'capacidad', 'refrigerante', 'serie', 'notas', 'creado'],
+  Pedidos: ['id', 'fecha', 'estado', 'nombre', 'telefono', 'direccion', 'tipo', 'marca', 'ubicacion',
+    'problemas', 'desde', 'urgencia', 'comentario'],
   Reportes: ['id', 'fecha', 'clienteId', 'equipoId', 'cliente', 'equipo', 'tecnico',
     'servicio', 'estadoGeneral', 'proximaVisita', 'pdfUrl', 'json'],
 };
@@ -74,6 +76,7 @@ function getData(pin) {
     clientes: filas_('Clientes'),
     equipos: filas_('Equipos'),
     reportes: reportes,
+    pedidos: filas_('Pedidos'),
     empresa: config_().EMPRESA,
     telefono: config_().TELEFONO,
     webUrl: ScriptApp.getService().getUrl(),
@@ -123,6 +126,47 @@ function saveReporte(pin, r) {
   return { id: r.id, fecha: r.fecha, pdfUrl: pdfUrl, webUrl: ScriptApp.getService().getUrl() };
 }
 
+/** Pública: datos de la empresa para el formulario de fallas. */
+function getInfo() {
+  const c = config_();
+  return { empresa: c.EMPRESA || '', telefono: c.TELEFONO || '' };
+}
+
+/** Pública: el cliente avisa una falla desde el link ?falla. */
+function savePedido(p) {
+  // Freno anti-spam: máximo 30 pedidos cada 10 minutos.
+  const cache = CacheService.getScriptCache();
+  const n = Number(cache.get('pedidos10m') || 0);
+  if (n >= 30) throw new Error('Demasiados pedidos seguidos. Probá en unos minutos o escribinos por WhatsApp.');
+  cache.put('pedidos10m', String(n + 1), 600);
+
+  const lim = function (v, max) { return String(v == null ? '' : v).trim().slice(0, max); };
+  const fila = {
+    id: Utilities.getUuid().replace(/-/g, '').slice(0, 12),
+    fecha: new Date().toISOString(),
+    estado: 'Nuevo',
+    nombre: lim(p.nombre, 80), telefono: lim(p.telefono, 30), direccion: lim(p.direccion, 150),
+    tipo: lim(p.tipo, 60), marca: lim(p.marca, 40), ubicacion: lim(p.ubicacion, 60),
+    problemas: lim(p.problemas, 600), desde: lim(p.desde, 30), urgencia: lim(p.urgencia, 40),
+    comentario: lim(p.comentario, 1000),
+  };
+  if (!fila.nombre || !fila.telefono || !fila.direccion || !fila.problemas) throw new Error('Faltan datos');
+  append_('Pedidos', fila);
+  return { id: fila.id };
+}
+
+function updatePedido(pin, id, estado) {
+  checkPin_(pin);
+  if (['Nuevo', 'Agendado', 'Resuelto'].indexOf(estado) < 0) throw new Error('Estado inválido');
+  const sh = SpreadsheetApp.getActive().getSheetByName('Pedidos');
+  const datos = sh.getDataRange().getValues();
+  const iEst = datos[0].indexOf('estado') + 1;
+  for (let i = 1; i < datos.length; i++) {
+    if (String(datos[i][0]) === String(id)) { sh.getRange(i + 1, iEst).setValue(estado); return true; }
+  }
+  throw new Error('Pedido no encontrado');
+}
+
 /** Pública: la usa el cliente al abrir el link del reporte. Solo devuelve ESE reporte. */
 function getReporte(id) {
   if (!id || String(id).length < 20) return null;
@@ -161,6 +205,7 @@ function setConfig_(k, v) {
 
 function filas_(nombre) {
   const sh = SpreadsheetApp.getActive().getSheetByName(nombre);
+  if (!sh) return []; // hoja nueva todavía no creada: volver a ejecutar setup
   const datos = sh.getDataRange().getDisplayValues();
   const h = datos.shift();
   return datos.filter(function (f) { return f[0]; }).map(function (f) {
