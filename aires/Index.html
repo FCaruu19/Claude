@@ -88,6 +88,17 @@ textarea{min-height:76px;resize:vertical}
 .chips button.on{border-color:var(--brand);background:var(--soft);color:var(--brand)}
 .badge{display:inline-block;min-width:20px;padding:0 6px;border-radius:99px;background:var(--falla);color:#fff;font-size:12px;line-height:20px;margin-left:4px}
 .tag{display:inline-block;font-size:13px;font-weight:600;padding:3px 9px;border-radius:99px;background:var(--bg);border:1px solid var(--line);margin:2px 4px 2px 0}
+.fotos{display:grid;grid-template-columns:repeat(auto-fill,minmax(88px,1fr));gap:8px;margin-top:8px}
+.fotos figure{margin:0;position:relative}
+.fotos img{width:100%;aspect-ratio:1;object-fit:cover;border-radius:10px;display:block;background:var(--line)}
+.fotos figcaption{font-size:12px;color:var(--mute);margin-top:2px;line-height:1.2}
+.fotos .x{position:absolute;top:4px;right:4px;width:28px;height:28px;border-radius:50%;border:0;background:rgba(0,0,0,.65);color:#fff;font-weight:800}
+.rep .fotos{grid-template-columns:repeat(auto-fill,minmax(110px,1fr))}
+.minis{display:flex;gap:6px;margin-top:6px;flex-wrap:wrap}
+.minis img{width:64px;height:64px;object-fit:cover;border-radius:8px;display:block}
+.fbtns{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:8px}
+.fbtns .btn{padding:12px 8px;font-size:15px}
+.cam{font-size:13px;color:var(--brand);font-weight:700;white-space:nowrap}
 .legend{display:flex;flex-wrap:wrap;gap:6px 12px;font-size:12px;color:var(--mute);margin:8px 0}
 .legend i{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:4px;vertical-align:-1px}
 /* Hoja inferior */
@@ -404,6 +415,43 @@ function api(fn, ...args){
   if (IS_GAS) return new Promise((ok, ko) => google.script.run.withSuccessHandler(ok).withFailureHandler(ko)[fn](...args));
   return Promise.resolve().then(() => DEMO[fn](...args));
 }
+const idb = {
+  _db: null,
+  open(){ if (this._db) return this._db; this._db = new Promise(ok => { try {
+      const rq = indexedDB.open('aa_fotos', 1);
+      rq.onupgradeneeded = () => rq.result.createObjectStore('f');
+      rq.onsuccess = () => ok(rq.result); rq.onerror = () => ok(null);
+    } catch(e){ ok(null); } }); return this._db; },
+  async op(mode, fn){ const db = await this.open(); if (!db) return null;
+    return new Promise(ok => { try { const tx = db.transaction('f', mode); const rq = fn(tx.objectStore('f'));
+      tx.oncomplete = () => ok(rq && rq.result); tx.onerror = () => ok(null); } catch(e){ ok(null); } }); },
+  put(k, v){ return this.op('readwrite', st => st.put(v, k)); },
+  get(k){ return this.op('readonly', st => st.get(k)); },
+  del(k){ return this.op('readwrite', st => st.delete(k)); },
+};
+async function achicarFoto(file){
+  const url = URL.createObjectURL(file);
+  try {
+    const img = new Image();
+    await new Promise((ok, ko) => { img.onload = ok; img.onerror = ko; img.src = url; });
+    const k = Math.min(1, 1280 / Math.max(img.naturalWidth, img.naturalHeight));
+    const c = document.createElement('canvas');
+    c.width = Math.round(img.naturalWidth * k); c.height = Math.round(img.naturalHeight * k);
+    c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+    return c.toDataURL('image/jpeg', 0.72);
+  } finally { URL.revokeObjectURL(url); }
+}
+const fotoSrc = f => { const u = String(f.url || f.data || '');
+  return /^https:\/\/drive\.google\.com\/thumbnail\?id=[\w-]+&sz=w\d+$/.test(u) || /^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/.test(u) ? u : ''; };
+const fotosDe = (lado, parte) => (S.draft?.fotos || []).filter(f => f.lado === lado && f.parte === parte);
+function gridFotos(lista, editable){
+  return lista.length ? `<div class="fotos">${lista.map(f => `<figure><img src="${fotoSrc(f)}" alt="${esc(f.cap||'Foto')}" loading="lazy">
+    ${editable ? `<button class="x" data-act="delFoto" data-id="${esc(f.id)}" aria-label="Borrar foto">✕</button>` : ''}
+    ${f.cap ? `<figcaption>${esc(f.cap)}</figcaption>` : ''}</figure>`).join('')}</div>` : '';
+}
+const btnFoto = (texto, cap, lado, parte, cls='sec') => `<label class="btn ${cls}">📷 ${texto}<input type="file" accept="image/*" capture="environment" hidden
+  data-foto="1" data-cap="${esc(cap)}" data-lado="${lado}" data-parte="${parte}"></label>`;
+
 const ls = {
   get(k){ try { return JSON.parse(localStorage.getItem(k)); } catch(e){ return null; } },
   set(k,v){ try { localStorage.setItem(k, JSON.stringify(v)); } catch(e){} },
@@ -457,7 +505,17 @@ function telWA(tel){
   if (d.startsWith('0')) d = d.slice(1);
   return '549' + d;
 }
-function guardarDraft(){ ls.set('aa_draft', S.draft); }
+function guardarDraft(){
+  if (!S.draft) return;
+  ls.set('aa_draft', {...S.draft, fotos: (S.draft.fotos||[]).map(({data, ...f}) => f)});
+}
+async function cargarDraft(){
+  const d = ls.get('aa_draft'); if (!d) return null;
+  d.fotos = d.fotos || [];
+  for (const f of d.fotos) if (!f.data) f.data = await idb.get(f.id);
+  d.fotos = d.fotos.filter(f => f.data || f.driveId);
+  return d;
+}
 
 /* ================== Navegación ================== */
 function go(view, param){
@@ -467,7 +525,7 @@ function go(view, param){
 }
 function nuevoDraft(clienteId, equipoId){
   S.draft = {clienteId: clienteId||'', equipoId: equipoId||'', partes:{}, med:{}, servicio:SERVICIOS[0], estadoGeneral:GENERAL[0],
-    trabajo:'', materiales:'', observaciones:'', recomendaciones:'', proximaVisita:'', tecnico: ls.get('aa_tecnico') || ''};
+    trabajo:'', materiales:'', observaciones:'', recomendaciones:'', proximaVisita:'', tecnico: ls.get('aa_tecnico') || '', fotos:[]};
   S.step = clienteId && equipoId ? 2 : 1; S.lado = 'int'; guardarDraft();
 }
 
@@ -678,6 +736,7 @@ function vNuevo(){
       <div class="card parts">${ids.map((id,i)=>{ const st = d.partes[S.lado+':'+id];
         return `<div class="p" data-act="parte" data-id="${id}"><span class="num" style="background:${colorEstado(st?.estado)}">${i+1}</span>
           <div class="grow"><b>${P[id][0]}</b><div class="mute">${esc(st?.nota || P[id][1])}</div></div>
+          ${fotosDe(S.lado, id).length ? `<span class="cam">📷${fotosDe(S.lado, id).length}</span>` : ''}
           <span class="est" style="color:${colorEstado(st?.estado)}">${esc(st?.estado || 'Sin revisar')}</span></div>`; }).join('')}</div>
       ${hechas < ids.length ? `<button class="btn sec full" data-act="todoOk">Marcar las ${ids.length-hechas} sin revisar como OK</button>` : ''}`;
   }
@@ -691,6 +750,10 @@ function vNuevo(){
       <p class="mute" id="dtInfo">${isNaN(dt) ? 'Cargá temp. ambiente y salida para ver el salto térmico.' : infoDT(dt)}</p></div>
       <div class="card">
         <label>Trabajo realizado</label><textarea data-f="trabajo" placeholder="Ej: limpieza completa de unidad interior y exterior, lavado de filtros…">${esc(d.trabajo)}</textarea>
+        <label>Fotos generales del equipo</label>
+        <div class="fbtns">${btnFoto('Antes','Antes','gen','')}${btnFoto('Después','Después','gen','')}${btnFoto('Placa de datos','Placa de datos','gen','')}${btnFoto('Otra','','gen','')}</div>
+        ${gridFotos(fotosDe('gen',''), true)}
+        <p class="mute" style="margin:6px 0 0">Las fotos de cada parte se sacan tocando la parte en el paso 2.</p>
         <label>Materiales / repuestos usados</label><textarea data-f="materiales" placeholder="Ej: capacitor 35µF, 300 g de R410A">${esc(d.materiales)}</textarea>
       </div>`;
   }
@@ -735,6 +798,8 @@ function abrirParte(id){
     <div class="estados">${ESTADOS.map(([n,v])=>`<button data-act="estado" data-id="${id}" data-v="${n}" class="${st.estado===n?'on':''}"
       style="${st.estado===n?`background:var(${v});border-color:var(${v})`:`color:var(${v})`}">${n}</button>`).join('')}</div>
     <label>Nota (opcional)</label><input id="notaParte" placeholder="Ej: capacitor medía 28µF, reemplazado por 35µF" value="${esc(st.nota||'')}">
+    <div class="fbtns">${btnFoto('Foto', P[id][0], S.lado, id)}${btnFoto('Foto después', P[id][0] + ' (después)', S.lado, id)}</div>
+    ${gridFotos(fotosDe(S.lado, id), true)}
     <button class="btn full" style="margin-top:12px" data-act="okParte" data-id="${id}">Listo</button>
   </div></div>`;
 }
@@ -770,7 +835,10 @@ function formEquipo(id, clienteId, ret){
 
 /* ---------- Reporte (lo ve el técnico y el cliente) ---------- */
 function htmlReporte(r){
-  const tabla = (titulo, lista) => !lista?.length ? '' : `<h3>${titulo}</h3><table>${lista.map(p=>`<tr><td>${esc(p.nombre)}${p.nota?`<div class="mute">${esc(p.nota)}</div>`:''}</td>
+  const fotos = r.fotos || [];
+  const minis = (lado, id) => { const l = fotos.filter(f => f.lado === lado && f.parte === id && fotoSrc(f));
+    return l.length ? `<div class="minis">${l.map(f=>`<a href="${fotoSrc(f)}" target="_blank"><img src="${fotoSrc(f)}" alt="${esc(f.cap)}" loading="lazy"></a>`).join('')}</div>` : ''; };
+  const tabla = (titulo, lista, lado) => !lista?.length ? '' : `<h3>${titulo}</h3><table>${lista.map(p=>`<tr><td>${esc(p.nombre)}${p.nota?`<div class="mute">${esc(p.nota)}</div>`:''}${minis(lado, p.id)}</td>
     <td class="est" style="color:${colorEstado(p.estado)};text-align:right">${esc(p.estado)}</td></tr>`).join('')}</table>`;
   const med = (r.mediciones||[]).filter(m=>m.valor!=='');
   const bloque = (t, v) => v ? `<h3>${t}</h3><p style="white-space:pre-wrap;margin:0">${esc(v)}</p>` : '';
@@ -781,10 +849,11 @@ function htmlReporte(r){
     <table><tr><th>Cliente</th><td>${esc(r.cliente.nombre)}<div class="mute">${esc(r.cliente.direccion||'')}</div></td></tr>
       <tr><th>Equipo</th><td>${esc(r.equipoDesc)}<div class="mute">${esc([r.equipo.ubicacion, r.equipo.capacidad, r.equipo.refrigerante, r.equipo.serie && 'Serie '+r.equipo.serie].filter(Boolean).join(' · '))}</div></td></tr>
       <tr><th>Técnico</th><td>${esc(r.tecnico||'—')}</td></tr></table>
-    ${tabla(r.tituloInt || 'Unidad interior', r.partesInt)}${tabla(r.tituloExt || 'Unidad exterior', r.partesExt)}
+    ${tabla(r.tituloInt || 'Unidad interior', r.partesInt, 'int')}${tabla(r.tituloExt || 'Unidad exterior', r.partesExt, 'ext')}
     ${med.length ? `<h3>Mediciones</h3><table>${med.map(m=>`<tr><th>${esc(m.nombre)}</th><td>${esc(m.valor)} ${esc(m.unidad)}</td></tr>`).join('')}</table>` : ''}
     ${bloque('Trabajo realizado', r.trabajo)}${bloque('Materiales / repuestos', r.materiales)}
     ${bloque('Observaciones', r.observaciones)}${bloque('Recomendaciones', r.recomendaciones)}${bloque('Próximo mantenimiento sugerido', r.proximaVisita)}
+    ${fotos.filter(f=>fotoSrc(f)).length ? `<h3>Fotos</h3>${gridFotos(fotos.filter(f=>fotoSrc(f)), false)}` : ''}
   </div>`;
 }
 function linkCliente(r){ return (S.webUrl || location.href.split('?')[0]) + '?r=' + r.id; }
@@ -826,10 +895,22 @@ async function guardarReporte(btn){
     proximaVisita:d.proximaVisita, tecnico:d.tecnico};
   btn.disabled = true; btn.textContent = 'Guardando…';
   try {
+    const fs = d.fotos || [];
+    if (IS_GAS){
+      for (let i = 0; i < fs.length; i++){
+        if (fs[i].driveId) continue;
+        btn.textContent = `Subiendo fotos ${i+1}/${fs.length}…`;
+        const up = await api('uploadFoto', S.pin, fs[i].data.split(',')[1], `${c.nombre} - ${fs[i].cap || 'foto'}.jpg`);
+        fs[i].driveId = up.id; guardarDraft();
+      }
+      btn.textContent = 'Guardando…';
+    }
+    r.fotos = fs.map(f => ({id: f.driveId || f.id, lado: f.lado, parte: f.parte, cap: f.cap,
+      url: f.driveId ? `https://drive.google.com/thumbnail?id=${f.driveId}&sz=w1200` : f.data}));
     const res = await api('saveReporte', S.pin, r);
     Object.assign(r, res); r.empresa = r.empresa || S.data.empresa; r.telEmpresa = S.data.telefono;
     S.data.reportes.push({id:r.id, fecha:r.fecha, clienteId:c.id, equipoId:e.id, cliente:c.nombre, equipo:r.equipoDesc, tecnico:r.tecnico, servicio:r.servicio, estadoGeneral:r.estadoGeneral, pdfUrl:r.pdfUrl});
-    ls.set('aa_tecnico', d.tecnico); ls.del('aa_draft'); S.draft = null;
+    ls.set('aa_tecnico', d.tecnico); ls.del('aa_draft'); fs.forEach(f => idb.del(f.id)); S.draft = null;
     S.view = 'reporte'; S.param = r; render(); window.scrollTo(0,0); toast('Reporte guardado');
   } catch(err){ btn.disabled = false; btn.textContent = 'Guardar reporte'; toast('Error: ' + (err.message||err)); }
 }
@@ -845,7 +926,7 @@ document.addEventListener('click', async ev => {
       el.disabled = true;
       try {
         if (!(await api('login', pin))) { toast('PIN incorrecto'); el.disabled = false; return; }
-        S.pin = pin; ls.set('aa_pin', pin); await cargar(); S.draft = ls.get('aa_draft'); render();
+        S.pin = pin; ls.set('aa_pin', pin); await cargar(); S.draft = await cargarDraft(); if (S.draft) S.step = S.draft.equipoId ? 2 : 1; render();
       } catch(e){ toast('Error: '+e.message); el.disabled = false; }
       break; }
     case 'salir': ls.del('aa_pin'); S.pin=''; S.data=null; $('#nav').hidden = true; $('#hdrBtn').innerHTML=''; $('#bar').innerHTML=''; $('#app').innerHTML = vLogin(); break;
@@ -907,6 +988,11 @@ document.addEventListener('click', async ev => {
       ids.forEach(i => { const k = S.lado+':'+i; if (!S.draft.partes[k]?.estado) S.draft.partes[k] = {estado:'OK', nota:S.draft.partes[k]?.nota||''}; });
       guardarDraft(); render(); break; }
     case 'guardar': guardarReporte(el); break;
+    case 'delFoto': {
+      const f = (S.draft.fotos||[]).find(x => x.id === id); if (!f) return;
+      S.draft.fotos = S.draft.fotos.filter(x => x.id !== id); idb.del(id); guardarDraft();
+      if ($('#notaParte') && f.parte){ guardarNotaAbierta(f.parte); abrirParte(f.parte); } else { const y = window.scrollY; render(); window.scrollTo(0,y); }
+      break; }
     case 'copiar': try { await navigator.clipboard.writeText(el.dataset.v); toast('Link copiado'); } catch(e){ prompt('Copiá el link:', el.dataset.v); } break;
     case 'imprimir': window.print(); break;
     case 'filtroPed': S.param = el.dataset.v; render(); break;
@@ -925,6 +1011,12 @@ document.addEventListener('click', async ev => {
     case 'fNuevo': resetFalla(); renderFalla(); window.scrollTo(0,0); break;
   }
 });
+function guardarNotaAbierta(id){
+  const n = $('#notaParte'); if (!n) return;
+  const k = S.lado+':'+id, nota = n.value.trim();
+  if (S.draft.partes[k] || nota) S.draft.partes[k] = {...(S.draft.partes[k]||{estado:''}), nota};
+  guardarDraft();
+}
 function siguienteParte(id){
   // Cierra la hoja y vuelve a la lista; el técnico sigue con la próxima parte que elija.
   S.sel = null; render();
@@ -945,6 +1037,24 @@ document.addEventListener('change', ev => {
   const t = ev.target;
   if (t.dataset.ff){ F[t.dataset.ff] = t.value; }
   if (t.id === 'fTipo'){ $('#fPrev').innerHTML = duo(t.value); }
+  if (t.dataset.foto && t.files?.length && S.draft){
+    const {cap, lado, parte} = t.dataset, files = [...t.files];
+    S.draft.fotos = S.draft.fotos || [];
+    (async () => {
+      for (const file of files){
+        try {
+          const data = await achicarFoto(file);
+          const f = {id: uid(8), lado, parte, cap, data};
+          S.draft.fotos.push(f); await idb.put(f.id, data);
+        } catch(e){ toast('No se pudo leer la foto'); }
+      }
+      guardarDraft();
+      if (parte && $('#notaParte')){ guardarNotaAbierta(parte); abrirParte(parte); }
+      else { const y = window.scrollY; render(); window.scrollTo(0,y); }
+      toast('Foto agregada');
+    })();
+    return;
+  }
   if (t.id === 'dCli'){ S.draft.clienteId = t.value; S.draft.equipoId = ''; guardarDraft(); render(); }
   if (t.tagName === 'SELECT' && t.dataset.f && S.draft){ S.draft[t.dataset.f] = t.value; guardarDraft(); }
 });
@@ -975,7 +1085,7 @@ async function init(){
   }
   const pin = ls.get('aa_pin');
   if (pin){
-    try { if (await api('login', pin)) { S.pin = pin; await cargar(); S.draft = ls.get('aa_draft'); if (S.draft) S.step = S.draft.equipoId ? 2 : 1; render(); return; } } catch(e){}
+    try { if (await api('login', pin)) { S.pin = pin; await cargar(); S.draft = await cargarDraft(); if (S.draft) S.step = S.draft.equipoId ? 2 : 1; render(); return; } } catch(e){}
   }
   $('#app').innerHTML = vLogin();
 }

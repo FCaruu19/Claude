@@ -7,6 +7,7 @@ Web app para el celular del técnico. Gratis: corre en Google Apps Script y guar
 - Tipos con dibujo propio: split de pared, cassette, piso-techo, baja silueta/ductos, multi split/VRF, central/roof-top, ventana, autocontenido (por aire) y autocontenido con torre de enfriamiento (por agua). Las partes cambian según sea inverter u on/off.
 - **Reporte**: queda en la planilla, se genera el PDF en Drive y sale por WhatsApp con dos links: la versión web (el cliente la abre sin loguearse) y el PDF.
 - **Aviso de fallas del cliente**: link público `URL-de-la-app?falla` (para Instagram, WhatsApp o un sticker con QR en el equipo). El cliente toca el problema (no enfría, hace ruido, sopla fuerte, gotea, etc.), deja sus datos, y el pedido queda en la pestaña **Pedidos** + se abre WhatsApp hacia el número de la empresa (`TELEFONO` en Config, con código de país: `5491145678901`).
+- **Fotos**: en cada parte (antes/después) y generales (antes, después, placa de datos). Se achican en el celular (~200 KB c/u), se suben a la carpeta `Fotos` de Drive al guardar el reporte y aparecen en el reporte web y en el PDF.
 - El técnico entra con un PIN. Un cliente solo puede ver su propio reporte, con un link que no se puede adivinar.
 
 ## Instalación (una sola vez, ~10 minutos)

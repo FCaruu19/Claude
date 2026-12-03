@@ -99,6 +99,10 @@ function saveReporte(pin, r) {
   r.id = Utilities.getUuid().replace(/-/g, '');
   r.fecha = new Date().toISOString();
   r.empresa = cfg.EMPRESA;
+  r.fotos = (r.fotos || []).filter(function (f) { return /^[\w-]{20,}$/.test(String(f.id)); }).map(function (f) {
+    return { id: f.id, lado: String(f.lado || ''), parte: String(f.parte || ''), cap: String(f.cap || '').slice(0, 80),
+      url: 'https://drive.google.com/thumbnail?id=' + f.id + '&sz=w1200' };
+  });
   r.telEmpresa = cfg.TELEFONO;
 
   // PDF en Drive, visible para cualquiera con el link
@@ -124,6 +128,34 @@ function saveReporte(pin, r) {
   };
   append_('Reportes', fila);
   return { id: r.id, fecha: r.fecha, pdfUrl: pdfUrl, webUrl: ScriptApp.getService().getUrl() };
+}
+
+/** Sube una foto (JPEG en base64) a la carpeta de fotos y la deja visible con el link. */
+function uploadFoto(pin, b64, nombre) {
+  checkPin_(pin);
+  if (!b64 || b64.length > 8 * 1024 * 1024) throw new Error('Foto inválida o muy pesada');
+  const blob = Utilities.newBlob(Utilities.base64Decode(b64), 'image/jpeg', String(nombre || 'foto.jpg').slice(0, 120));
+  const file = carpetaFotos_().createFile(blob);
+  file.setSharing(DriveApp.Access.ANYONE_WITH_LINK, DriveApp.Permission.VIEW);
+  return { id: file.getId() };
+}
+
+function carpetaFotos_() {
+  const c = config_();
+  if (c.CARPETA_FOTOS) {
+    try { return DriveApp.getFolderById(c.CARPETA_FOTOS); } catch (e) { /* se recrea abajo */ }
+  }
+  const padre = c.CARPETA_PDF ? DriveApp.getFolderById(c.CARPETA_PDF) : DriveApp.getRootFolder();
+  const f = padre.createFolder('Fotos');
+  setConfig_('CARPETA_FOTOS', f.getId());
+  return f;
+}
+
+function fotoData_(id) {
+  try {
+    const b = DriveApp.getFileById(id).getBlob();
+    return 'data:' + b.getContentType() + ';base64,' + Utilities.base64Encode(b.getBytes());
+  } catch (e) { return ''; }
 }
 
 /** Pública: datos de la empresa para el formulario de fallas. */
@@ -252,6 +284,19 @@ function esc_(s) {
   });
 }
 
+function fotosPdf_(fotos) {
+  if (!fotos || !fotos.length) return '';
+  const celdas = fotos.map(function (f) {
+    const src = fotoData_(f.id);
+    return src ? '<td style="width:50%;border:0;padding:4px;text-align:center"><img src="' + src +
+      '" style="width:240px;max-height:240px"><div>' + esc_(f.cap) + '</div></td>' : '';
+  }).filter(String);
+  if (!celdas.length) return '';
+  let filas = '';
+  for (let i = 0; i < celdas.length; i += 2) filas += '<tr>' + celdas[i] + (celdas[i + 1] || '<td style="border:0"></td>') + '</tr>';
+  return '<h3>Fotos</h3><table>' + filas + '</table>';
+}
+
 /** HTML simple para convertir a PDF (Drive no dibuja SVG, va en tablas). */
 function htmlPdf_(r) {
   const col = { OK: '#1e7d3c', Limpiado: '#1f5fbf', Ajustado: '#0f7c7c', Falla: '#c0262d', Reemplazado: '#b75a00', 'No aplica': '#777', 'Sin revisar': '#999' };
@@ -285,5 +330,6 @@ function htmlPdf_(r) {
     (r.observaciones ? '<h3>Observaciones</h3><div class="box">' + esc_(r.observaciones) + '</div>' : '') +
     (r.recomendaciones ? '<h3>Recomendaciones</h3><div class="box">' + esc_(r.recomendaciones) + '</div>' : '') +
     (r.proximaVisita ? '<h3>Próximo mantenimiento sugerido</h3><div class="box">' + esc_(r.proximaVisita) + '</div>' : '') +
+    fotosPdf_(r.fotos) +
     '</body></html>';
 }
