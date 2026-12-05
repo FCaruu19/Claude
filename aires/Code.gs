@@ -1,5 +1,5 @@
 /**
- * Service de Aires — backend en Google Apps Script.
+ * ProClima SRL — backend en Google Apps Script.
  * Guarda clientes, equipos y reportes en la planilla de Google Sheets
  * a la que está vinculado este script, y genera el PDF de cada reporte en Drive.
  *
@@ -17,7 +17,7 @@ const HOJAS = {
 };
 
 const CONFIG_DEFAULT = [
-  ['EMPRESA', 'Mi Service de Aires'],
+  ['EMPRESA', 'ProClima SRL'],
   ['TELEFONO', ''],
   ['PIN', '1234'],
   ['CARPETA_PDF', ''],
@@ -27,7 +27,7 @@ const CONFIG_DEFAULT = [
 
 function doGet() {
   return HtmlService.createHtmlOutputFromFile('Index')
-    .setTitle(config_().EMPRESA || 'Service de Aires')
+    .setTitle(config_().EMPRESA || 'ProClima SRL')
     .addMetaTag('viewport', 'width=device-width, initial-scale=1, maximum-scale=1');
 }
 
@@ -53,7 +53,7 @@ function setup() {
   }
   const c = config_();
   if (!c.CARPETA_PDF) {
-    const carpeta = DriveApp.createFolder('Reportes PDF - ' + (c.EMPRESA || 'Service'));
+    const carpeta = DriveApp.createFolder('Reportes PDF - ' + (c.EMPRESA || 'ProClima SRL'));
     setConfig_('CARPETA_PDF', carpeta.getId());
   }
   const def = ss.getSheetByName('Hoja 1') || ss.getSheetByName('Sheet1');

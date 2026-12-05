@@ -1,10 +1,10 @@
-# App de mantenimiento de aires acondicionados
+# ProClima SRL — App de mantenimiento de aires acondicionados
 
 Web app para el celular del técnico. Gratis: corre en Google Apps Script y guarda todo en una planilla de Google Sheets.
 
 - **Clientes** con sus equipos (tipo, inverter sí/no, marca, modelo, capacidad, refrigerante, serie, ubicación).
 - **Nuevo service** en 4 pasos: cliente/equipo → revisión sobre el dibujo (interior y exterior) → mediciones y trabajo → cierre.
-- Tipos con dibujo propio: split de pared, cassette, piso-techo, baja silueta/ductos, multi split/VRF, central/roof-top, ventana, autocontenido (por aire) y autocontenido con torre de enfriamiento (por agua). Las partes cambian según sea inverter u on/off.
+- Tipos con dibujo propio: chiller (agua helada) + fan coils, split de pared, cassette, piso-techo, baja silueta/ductos, multi split/VRF, central/roof-top, ventana, autocontenido (por aire) y autocontenido con torre de enfriamiento (por agua). Las partes cambian según sea inverter u on/off.
 - **Reporte**: queda en la planilla, se genera el PDF en Drive y sale por WhatsApp con dos links: la versión web (el cliente la abre sin loguearse) y el PDF.
 - **Aviso de fallas del cliente**: link público `URL-de-la-app?falla` (para Instagram, WhatsApp o un sticker con QR en el equipo). El cliente toca el problema (no enfría, hace ruido, sopla fuerte, gotea, etc.), deja sus datos, y el pedido queda en la pestaña **Pedidos** + se abre WhatsApp hacia el número de la empresa (`TELEFONO` en Config, con código de país: `5491145678901`).
 - **Fotos**: en cada parte (antes/después) y generales (antes, después, placa de datos). Se achican en el celular (~200 KB c/u), se suben a la carpeta `Fotos` de Drive al guardar el reporte y aparecen en el reporte web y en el PDF.
@@ -18,7 +18,7 @@ Web app para el celular del técnico. Gratis: corre en Google Apps Script y guar
 4. Botón **+** → **HTML** → nombre `Index` (sin `.html`) → pegá el contenido de `Index.html`.
 5. Guardá. Arriba elegí la función `setup` y tocá **▶ Ejecutar**. Aceptá los permisos (Google avisa "app no verificada": **Configuración avanzada → Ir a…**). Esto crea las hojas `Clientes`, `Equipos`, `Reportes`, `Config` y una carpeta en Drive para los PDF.
 6. En la hoja **Config** cambiá:
-   - `EMPRESA`: nombre que sale en los reportes.
+   - `EMPRESA`: ya viene `ProClima SRL` (es el nombre que sale en la app, los reportes y el PDF).
    - `TELEFONO`: el de la empresa (sale en el reporte).
    - `PIN`: **cambiá el 1234**.
 7. En Apps Script: **Implementar → Nueva implementación → tipo: Aplicación web**

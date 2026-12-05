@@ -4,7 +4,7 @@
 <base target="_top">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
-<title>Service de Aires</title>
+<title>ProClima SRL</title>
 <style>
 :root{
   --bg:#f3f5f8; --card:#fff; --ink:#18212b; --mute:#5d6875; --line:#dde2e8;
@@ -122,7 +122,7 @@ textarea{min-height:76px;resize:vertical}
 </style>
 </head>
 <body>
-<header><h1 id="titulo">Service de Aires</h1><span id="hdrBtn"></span></header>
+<header><h1 id="titulo">ProClima SRL</h1><span id="hdrBtn"></span></header>
 <nav id="nav" hidden>
   <button data-act="go" data-v="clientes">Clientes</button>
   <button data-act="go" data-v="nuevo">Service</button>
@@ -164,6 +164,17 @@ const P = {
   filtroAgua:['Filtro de agua (canasto)','Limpieza'],
   tratamiento:['Tratamiento de agua','Dosificación, purga, algas, Legionella'],
   canAgua:['Cañerías y válvulas de agua','Pérdidas, aislación, válvulas'],
+  evapAgua:['Evaporador de agua (multitubular / placas)','Pérdidas, incrustaciones, salto térmico'],
+  valvExp:['Válvula de expansión','Recalentamiento, funcionamiento'],
+  flujostato:['Flujostato (flow switch)','Corta si no hay caudal de agua'],
+  bombaHelada:['Bomba de agua helada','Sello, rodamientos, consumo, ruido'],
+  vaso:['Vaso de expansión','Presión de precarga'],
+  controlador:['Controlador / display','Alarmas, historial, set point'],
+  manometros:['Manómetros y termómetros de agua','Lectura correcta'],
+  serpAgua:['Serpentina de agua','Limpieza, aletas, pérdidas'],
+  valv3v:['Válvula de 2 / 3 vías','Actuador, cierre, pérdidas'],
+  purgador:['Purgador de aire','Sacar aire del circuito'],
+  aislAgua:['Aislación de cañerías','Condensación, roturas'],
   estructura:['Estructura / carcasa de la torre','Óxido, fijaciones'],
   serpCond:['Serpentina condensadora','Limpieza, aletas'],
   ventExt:['Hélice ventilador exterior','Estado, fijación'],
@@ -193,6 +204,7 @@ const TIPOS = {
   central:  {n:'Central / Roof-top', int:'ducto', ext:'grande', correa:true},
   ventana:  {n:'Ventana / compacto', int:'ventanaInt', ext:'ventanaExt', li:'Lado interior', le:'Lado exterior'},
   auto:     {n:'Autocontenido (condensado por aire)', int:'autoEvap', ext:'grande', correa:true, li:'Sección evaporadora', le:'Sección condensadora'},
+  chiller:  {n:'Chiller (agua helada) + fan coils', int:'fancoil', ext:'chiller', li:'Fan coil / manejadora', le:'Chiller'},
   torre:    {n:'Autocontenido con torre de enfriamiento (agua)', int:'autoAgua', ext:'torre', correa:true, li:'Equipo autocontenido', le:'Torre de enfriamiento'},
 };
 
@@ -208,7 +220,10 @@ const MEDICIONES = [
   ['tAmb','Temp. ambiente','°C'],['tSal','Temp. aire salida','°C'],
   ['tExt','Temp. exterior','°C'],['gas','Refrigerante agregado','g'],
   ['tAguaE','Temp. agua entrada condensador','°C',['torre']],['tAguaS','Temp. agua salida condensador','°C',['torre']],
-  ['pAgua','Presión bomba de agua','kg/cm²',['torre']],['consBomba','Consumo bomba de agua','A',['torre']],
+  ['pAgua','Presión bomba de agua','kg/cm²',['torre']],['consBomba','Consumo bomba de agua','A',['torre','chiller']],
+  ['tIda','Temp. agua helada salida (ida)','°C',['chiller']],['tRet','Temp. agua retorno','°C',['chiller']],
+  ['pEvE','Presión agua entrada evaporador','kg/cm²',['chiller']],['pEvS','Presión agua salida evaporador','kg/cm²',['chiller']],
+  ['cons2','Consumo compresor 2','A',['chiller']],
   ['consTorre','Consumo motor torre','A',['torre']],
 ];
 const etiquetas = tipo => { const t = TIPOS[tipo] || TIPOS.pared; return [t.li || 'Unidad interior', t.le || 'Unidad exterior']; };
@@ -379,6 +394,41 @@ const DIAG = {
     pts:[['ventTorre',200,30],['motorTorre',275,39],['correa',238,52],['eliminadores',150,61],['distribucion',250,80],['relleno',200,120],
          ['batea',200,180],['flotante',104,160],['filtroAgua',331,166],['bombaAgua',372,187],['canAgua',340,100],['tratamiento',54,178],
          ['electrica',372,232],['estructura',117,215]]},
+  fancoil:{svg:`
+    <rect class="b" x="40" y="60" width="300" height="110" rx="8"/>
+    <rect class="b" x="52" y="72" width="70" height="86" rx="3"/>${hfins(52,72,70,86,7)}
+    <rect class="c" x="130" y="72" width="60" height="86"/>${fins(130,72,60,86,5)}
+    <circle class="m" cx="240" cy="108" r="26"/>${grillC(240,108,22)}
+    <circle class="m" cx="298" cy="108" r="13"/>
+    <rect class="m" x="130" y="162" width="140" height="7" rx="2"/>
+    <path class="l" d="M140 169 V215" stroke-width="4"/>
+    <path class="l" d="M150 60 V30 H392 M175 60 V44 H392" stroke-width="6"/>
+    <rect class="m" x="230" y="24" width="20" height="26" rx="3"/><circle class="m" cx="150" cy="40" r="5"/>
+    <text class="t" x="300" y="22">agua helada</text>
+    <path class="b" d="M340 80 H392 V150 H340Z"/>${hfins(340,80,52,70,8)}<text class="t" x="344" y="164">a sala</text>
+    <rect class="b" x="40" y="186" width="30" height="46" rx="5"/><rect class="m" x="46" y="194" width="18" height="10" rx="2"/>`,
+    pts:[['filtros',87,115],['serpAgua',160,115],['turbina',240,108],['motorInt',298,108],['bandeja',210,166],['drenaje',140,205],
+         ['valv3v',240,37],['purgador',150,40],['aislAgua',372,46],['placaInt',318,150],['control',55,215],['conductos',366,115],['carcasa',48,66]]},
+  chiller:{svg:`
+    <rect class="b" x="20" y="40" width="300" height="140" rx="4"/>
+    <path class="c" d="M30 50 L90 110 L150 50Z M170 50 L230 110 L290 50Z"/>
+    ${[60,120,200,260].map(x=>`<line class="l" x1="${x}" y1="56" x2="${x<160?90:230}" y2="104" stroke-width="1"/>`).join('')}
+    ${[90,230].map(x=>`<ellipse class="m" cx="${x}" cy="40" rx="42" ry="9"/><ellipse class="b" cx="${x}" cy="37" rx="32" ry="6"/>`).join('')}
+    <rect class="m" x="36" y="122" width="30" height="50" rx="12"/><rect class="m" x="74" y="122" width="30" height="50" rx="12"/>
+    <rect class="c" x="120" y="134" width="130" height="30" rx="15"/>${fins(135,134,100,30,10)}
+    <rect class="m" x="262" y="118" width="50" height="54" rx="3"/><rect class="b" x="270" y="126" width="22" height="12" rx="2"/>
+    <rect class="m" x="10" y="180" width="320" height="10"/>
+    <path class="l" d="M250 142 H350 M250 158 H340 V204" stroke-width="6"/>
+    <rect class="m" x="330" y="133" width="12" height="18" rx="3"/>
+    <circle class="m" cx="370" cy="142" r="7"/><path class="l" d="M377 142 H398" stroke-width="6"/>
+    <circle class="m" cx="340" cy="216" r="16"/><rect class="m" x="356" y="208" width="26" height="16" rx="3"/>
+    <rect class="m" x="300" y="200" width="16" height="30" rx="8"/>
+    <path class="l" d="M324 216 H306 M340 232 V246" stroke-width="5"/>
+    <text class="t" x="322" y="118">ida / retorno</text>`,
+    pts:[['ventExt',90,32],['motorExt',230,32],['serpCond',150,78],['compresor',51,140],['carter',89,160],['evapAgua',185,149],
+         ['valvExp',112,128],['filtroDesh',160,118],['presostatos',212,118],['valvServ',128,170],['controlador',281,132],['tablero',300,160],
+         ['contactor',270,105],['placaInv',270,105],['sensoresExt',300,105],['flujostato',336,126],['manometros',370,142],['bombaHelada',340,216],
+         ['vaso',308,215],['filtroAgua',340,182],['canAgua',386,160],['electrica',372,232],['soportes',30,186]]},
   ventanaExt:{svg:`
     <rect class="l" x="20" y="20" width="360" height="215" stroke-dasharray="6 5"/><text class="t" x="26" y="34">vista exterior</text>
     <rect class="b" x="70" y="45" width="260" height="170" rx="8"/>
@@ -475,13 +525,13 @@ const DEMO = {
     if (!MEM.pedidos) MEM.pedidos = []; return MEM; },
   save(){ ls.set('aa_demo_db', MEM); },
   login(pin){ return String(pin) === '1234'; },
-  getInfo(){ return {empresa:'Service de Aires (demo)', telefono:''}; },
+  getInfo(){ return {empresa:'ProClima SRL (demo)', telefono:''}; },
   savePedido(p){ const d=this.db(); p.id=uid(8); p.fecha=new Date().toISOString(); p.estado='Nuevo'; d.pedidos.push(p); this.save(); return {id:p.id}; },
   updatePedido(pin,id,estado){ const p=this.db().pedidos.find(x=>x.id===id); if(p){p.estado=estado; this.save();} return true; },
-  getData(){ const d = this.db(); return {clientes:d.clientes, equipos:d.equipos, reportes:d.reportes, pedidos:d.pedidos, empresa:'Service de Aires (demo)', telefono:'', webUrl: location.href.split('?')[0]}; },
+  getData(){ const d = this.db(); return {clientes:d.clientes, equipos:d.equipos, reportes:d.reportes, pedidos:d.pedidos, empresa:'ProClima SRL (demo)', telefono:'', webUrl: location.href.split('?')[0]}; },
   saveCliente(pin,c){ const d=this.db(); if(!c.id){c.id=uid(4); d.clientes.push(c);} else d.clientes[d.clientes.findIndex(x=>x.id===c.id)]=c; this.save(); return c; },
   saveEquipo(pin,e){ const d=this.db(); if(!e.id){e.id=uid(4); d.equipos.push(e);} else d.equipos[d.equipos.findIndex(x=>x.id===e.id)]=e; this.save(); return e; },
-  saveReporte(pin,r){ const d=this.db(); r.id=uid(16); r.fecha=new Date().toISOString(); r.empresa='Service de Aires (demo)'; r.pdfUrl='';
+  saveReporte(pin,r){ const d=this.db(); r.id=uid(16); r.fecha=new Date().toISOString(); r.empresa='ProClima SRL (demo)'; r.pdfUrl='';
     d.full[r.id]=r; d.reportes.push({id:r.id,fecha:r.fecha,clienteId:r.cliente.id,equipoId:r.equipo.id,cliente:r.cliente.nombre,equipo:r.equipoDesc,tecnico:r.tecnico,servicio:r.servicio,estadoGeneral:r.estadoGeneral,proximaVisita:r.proximaVisita,pdfUrl:''});
     this.save(); return {id:r.id, fecha:r.fecha, pdfUrl:'', webUrl: location.href.split('?')[0]}; },
   getReporte(id){ return this.db().full[id] || null; },
@@ -747,7 +797,8 @@ function vNuevo(){
       <div class="card"><label>Tipo de servicio</label><select data-f="servicio">${SERVICIOS.map(s=>`<option ${s===d.servicio?'selected':''}>${s}</option>`).join('')}</select>
       <h3>Mediciones <span class="mute">(opcional)</span></h3>
       <div class="grid2">${medsDe(e.tipo).map(([k,n,u])=>`<div><label>${n} (${u})</label><input inputmode="decimal" data-m="${k}" value="${esc(d.med[k]||'')}"></div>`).join('')}</div>
-      <p class="mute" id="dtInfo">${isNaN(dt) ? 'Cargá temp. ambiente y salida para ver el salto térmico.' : infoDT(dt)}</p></div>
+      <p class="mute" id="dtInfo">${isNaN(dt) ? 'Cargá temp. ambiente y salida para ver el salto térmico.' : infoDT(dt)}</p>
+      ${e.tipo === 'chiller' ? `<p class="mute" id="dtAgua">${infoAgua()}</p>` : ''}</div>
       <div class="card">
         <label>Trabajo realizado</label><textarea data-f="trabajo" placeholder="Ej: limpieza completa de unidad interior y exterior, lavado de filtros…">${esc(d.trabajo)}</textarea>
         <label>Fotos generales del equipo</label>
@@ -769,6 +820,14 @@ function vNuevo(){
       <label>Próximo mantenimiento sugerido</label><input data-f="proximaVisita" placeholder="Ej: marzo 2027 / en 6 meses" value="${esc(d.proximaVisita)}">
       <label>Técnico</label><input data-f="tecnico" placeholder="Nombre" value="${esc(d.tecnico)}">
     </div>`;
+}
+function infoAgua(){
+  const ida = parseFloat(S.draft.med.tIda), ret = parseFloat(S.draft.med.tRet);
+  if (isNaN(ida) || isNaN(ret)) return 'Cargá temp. de ida y retorno del agua para ver el salto del chiller.';
+  const dt = ret - ida, s = `Salto de agua: <span class="dt">${dt.toFixed(1)} °C</span> (ida ${ida} °C). `;
+  if (dt < 3) return s + '<span style="color:var(--reemp)">Bajo (lo usual es 4–6 °C): mucho caudal o poca carga; revisar bombas y válvulas.</span>';
+  if (dt > 7) return s + '<span style="color:var(--falla)">Alto: poco caudal de agua; revisar filtro, bomba, aire en el circuito y flujostato.</span>';
+  return s + '<span style="color:var(--ok)">Dentro de lo normal.</span>' + (ida > 9 ? ' <span style="color:var(--reemp)">Ida alta (lo usual 6–8 °C): revisar capacidad del chiller y set point.</span>' : '');
 }
 function infoDT(dt){
   const s = `Salto térmico: <span class="dt">${dt.toFixed(1)} °C</span>. `;
@@ -882,7 +941,7 @@ async function abrirReporte(id){
 async function cargar(){
   const d = await api('getData', S.pin);
   S.data = d; S.webUrl = d.webUrl;
-  $('#titulo').textContent = d.empresa || 'Service de Aires';
+  $('#titulo').textContent = d.empresa || 'ProClima SRL';
 }
 async function guardarReporte(btn){
   const d = S.draft, e = equipo(d.equipoId), c = cliente(d.clienteId);
@@ -1004,7 +1063,7 @@ document.addEventListener('click', async ev => {
     case 'cliDesdePed': { const p = S.data.pedidos.find(x => x.id === id);
       formCliente('', '', {nombre:p.nombre, telefono:String(p.telefono).replace(/\D/g,''), direccion:p.direccion, notas:'Pedido: '+p.problemas}); break; }
     case 'verForm': S.publico = true; F.preview = true; F.info = {empresa:S.data.empresa, telefono:S.data.telefono}; resetFalla(); $('#nav').hidden = true; $('#hdrBtn').innerHTML=''; renderFalla(); window.scrollTo(0,0); break;
-    case 'salirForm': S.publico = false; F.preview = false; resetFalla(); $('#titulo').textContent = S.data.empresa || 'Service de Aires'; go('pedidos'); break;
+    case 'salirForm': S.publico = false; F.preview = false; resetFalla(); $('#titulo').textContent = S.data.empresa || 'ProClima SRL'; go('pedidos'); break;
     case 'fProb': { const k = el.dataset.v; F.prob = F.prob.includes(k) ? F.prob.filter(x=>x!==k) : [...F.prob, k]; const y = window.scrollY; renderFalla(); window.scrollTo(0,y); break; }
     case 'fSet': { F[el.dataset.g] = el.dataset.v; const y = window.scrollY; renderFalla(); window.scrollTo(0,y); break; }
     case 'fEnviar': enviarFalla(el); break;
@@ -1031,7 +1090,8 @@ document.addEventListener('input', ev => {
   if (!S.draft) return;
   if (t.dataset.f){ S.draft[t.dataset.f] = t.value; guardarDraft(); }
   if (t.dataset.m){ S.draft.med[t.dataset.m] = t.value; guardarDraft();
-    if (t.dataset.m === 'tAmb' || t.dataset.m === 'tSal'){ const dt = parseFloat(S.draft.med.tAmb) - parseFloat(S.draft.med.tSal); $('#dtInfo').innerHTML = isNaN(dt) ? 'Cargá temp. ambiente y salida para ver el salto térmico.' : infoDT(dt); } }
+    if (t.dataset.m === 'tAmb' || t.dataset.m === 'tSal'){ const dt = parseFloat(S.draft.med.tAmb) - parseFloat(S.draft.med.tSal); $('#dtInfo').innerHTML = isNaN(dt) ? 'Cargá temp. ambiente y salida para ver el salto térmico.' : infoDT(dt); }
+    if ((t.dataset.m === 'tIda' || t.dataset.m === 'tRet') && $('#dtAgua')) $('#dtAgua').innerHTML = infoAgua(); }
 });
 document.addEventListener('change', ev => {
   const t = ev.target;
