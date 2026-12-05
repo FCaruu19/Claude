@@ -4,33 +4,33 @@
 <base target="_top">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
-<title>ProClima SRL</title>
+<title>ProClima Termomecánica SRL</title>
 <style>
 :root{
   --bg:#f3f5f8; --card:#fff; --ink:#18212b; --mute:#5d6875; --line:#dde2e8;
-  --brand:#0a6ebd; --brand-ink:#fff; --soft:#e7f1fb;
+  --brand:#1b78c4; --brand-ink:#fff; --soft:#e5f0fa; --navy:#0c3b5e;
   --body:#f8fafc; --stroke:#5a6878; --coil:#c9d6e3; --metal:#aab6c3;
   --ok:#1e8a43; --limpio:#1f63c6; --ajust:#0d8282; --falla:#cc2a31; --reemp:#c06000; --na:#8b96a3; --sin:#c3cad3;
 }
 @media (prefers-color-scheme:dark){:root:not([data-theme="light"]){
   --bg:#0f141a; --card:#18202a; --ink:#e7edf3; --mute:#99a6b4; --line:#2a3542;
-  --brand:#3d9be9; --brand-ink:#04121f; --soft:#16314a;
+  --brand:#4ea3ea; --brand-ink:#04121f; --soft:#16314a; --navy:#0a2438;
   --body:#212c38; --stroke:#9fb0c2; --coil:#34475a; --metal:#56687a;
   --sin:#4a5664;
 }}
 :root[data-theme="dark"]{
   --bg:#0f141a; --card:#18202a; --ink:#e7edf3; --mute:#99a6b4; --line:#2a3542;
-  --brand:#3d9be9; --brand-ink:#04121f; --soft:#16314a;
+  --brand:#4ea3ea; --brand-ink:#04121f; --soft:#16314a; --navy:#0a2438;
   --body:#212c38; --stroke:#9fb0c2; --coil:#34475a; --metal:#56687a; --sin:#4a5664;
 }
 *{box-sizing:border-box}
 [hidden]{display:none!important}
 html,body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.4 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
 button,input,select,textarea{font:inherit;color:inherit}
-header{position:sticky;top:0;z-index:5;background:var(--brand);color:var(--brand-ink);padding:10px 16px;display:flex;align-items:center;gap:10px}
+header{position:sticky;top:0;z-index:5;background:var(--navy);color:#fff;border-bottom:4px solid var(--brand);padding:10px 16px;display:flex;align-items:center;gap:10px}
 header h1{font-size:18px;margin:0;flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 header button{background:transparent;border:1px solid currentColor;color:inherit;border-radius:8px;padding:4px 10px;font-size:14px}
-nav{display:flex;background:var(--card);border-bottom:1px solid var(--line);position:sticky;top:48px;z-index:4}
+nav{display:flex;background:var(--card);border-bottom:1px solid var(--line);position:sticky;top:52px;z-index:4}
 nav button{flex:1;border:0;background:none;padding:12px 2px;font-size:15px;font-weight:600;color:var(--mute);border-bottom:3px solid transparent}
 nav button.on{color:var(--brand);border-bottom-color:var(--brand)}
 main{max-width:720px;margin:0 auto;padding:16px 16px 110px}
@@ -114,7 +114,8 @@ textarea{min-height:76px;resize:vertical}
 .rep table{width:100%;border-collapse:collapse;font-size:14px}
 .rep td,.rep th{padding:7px 4px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}
 .rep th{color:var(--mute);font-weight:600;width:38%}
-.rep .head{border-bottom:2px solid var(--brand);padding-bottom:8px;margin-bottom:8px}
+.rep .head{background:var(--navy);color:#fff;margin:-14px -14px 12px;padding:14px;border-radius:13px 13px 0 0;border-bottom:4px solid var(--brand)}
+.rep .head .sub{color:#c9dbea;font-size:13px}
 .estado-gral{font-weight:800;font-size:17px}
 .actions{display:grid;gap:10px}
 .dt{font-weight:700}
@@ -122,7 +123,7 @@ textarea{min-height:76px;resize:vertical}
 </style>
 </head>
 <body>
-<header><h1 id="titulo">ProClima SRL</h1><span id="hdrBtn"></span></header>
+<header><h1 id="titulo">ProClima Termomecánica SRL</h1><span id="hdrBtn"></span></header>
 <nav id="nav" hidden>
   <button data-act="go" data-v="clientes">Clientes</button>
   <button data-act="go" data-v="nuevo">Service</button>
@@ -200,10 +201,10 @@ const TIPOS = {
   cassette: {n:'Cassette', int:'cassette', ext:'cond'},
   pisotecho:{n:'Piso-techo', int:'pisotecho', ext:'cond'},
   ducto:    {n:'Baja silueta / ductos', int:'ducto', ext:'cond'},
-  multi:    {n:'Multi split / VRF', int:'pared', ext:'grande'},
-  central:  {n:'Central / Roof-top', int:'ducto', ext:'grande', correa:true},
+  multi:    {n:'VRV / VRF (multi split)', int:'pared', ext:'grande'},
+  central:  {n:'Central dividido (manejadora + condensadora)', int:'ducto', ext:'grande', correa:true},
   ventana:  {n:'Ventana / compacto', int:'ventanaInt', ext:'ventanaExt', li:'Lado interior', le:'Lado exterior'},
-  auto:     {n:'Autocontenido (condensado por aire)', int:'autoEvap', ext:'grande', correa:true, li:'Sección evaporadora', le:'Sección condensadora'},
+  auto:     {n:'Rooftop / autocontenido (por aire)', int:'autoEvap', ext:'grande', correa:true, li:'Sección evaporadora', le:'Sección condensadora'},
   chiller:  {n:'Chiller (agua helada) + fan coils', int:'fancoil', ext:'chiller', li:'Fan coil / manejadora', le:'Chiller'},
   torre:    {n:'Autocontenido con torre de enfriamiento (agua)', int:'autoAgua', ext:'torre', correa:true, li:'Equipo autocontenido', le:'Torre de enfriamiento'},
 };
@@ -240,7 +241,9 @@ const PROBLEMAS = [
 const DESDE = ['Hoy','Esta semana','Hace más tiempo'];
 const URGENCIA = ['Es urgente','Puede esperar unos días'];
 const EST_PEDIDO = ['Nuevo','Agendado','Resuelto'];
-const SERVICIOS = ['Mantenimiento preventivo','Reparación','Instalación','Diagnóstico','Limpieza'];
+const SERVICIOS = ['Mantenimiento preventivo','Mantenimiento correctivo / reparación','Atención de emergencia','Diagnóstico',
+  'Limpieza profunda de serpentinas','Desinfección de conductos','Recarga de refrigerante','Medición de consumos / auditoría térmica',
+  'Instalación / puesta en marcha'];
 const GENERAL = ['Funciona correctamente','Funciona con observaciones','Requiere reparación','Fuera de servicio'];
 
 /* ================== Dibujos (SVG genéricos) ================== */
@@ -509,6 +512,8 @@ const ls = {
 };
 const uid = n => Array.from(crypto.getRandomValues(new Uint8Array(n)), b => b.toString(16).padStart(2,'0')).join('');
 let MEM = null;
+const INFO_DEMO = {empresa:'ProClima Termomecánica SRL (demo)', telefono:'5491169415916', email:'proclimaservicios@gmail.com',
+  horario:'Lunes a viernes de 8 a 18 hs', lema:'Soluciones Integrales en Climatización & HVAC'};
 const DEMO = {
   db(){ if (!MEM) MEM = ls.get('aa_demo_db') || {clientes:[
       {id:'c1',nombre:'Panadería La Espiga',telefono:'1145678901',direccion:'Av. Rivadavia 4500, CABA',notas:'Pedir por Marta'},
@@ -525,13 +530,13 @@ const DEMO = {
     if (!MEM.pedidos) MEM.pedidos = []; return MEM; },
   save(){ ls.set('aa_demo_db', MEM); },
   login(pin){ return String(pin) === '1234'; },
-  getInfo(){ return {empresa:'ProClima SRL (demo)', telefono:''}; },
+  getInfo(){ return INFO_DEMO; },
   savePedido(p){ const d=this.db(); p.id=uid(8); p.fecha=new Date().toISOString(); p.estado='Nuevo'; d.pedidos.push(p); this.save(); return {id:p.id}; },
   updatePedido(pin,id,estado){ const p=this.db().pedidos.find(x=>x.id===id); if(p){p.estado=estado; this.save();} return true; },
-  getData(){ const d = this.db(); return {clientes:d.clientes, equipos:d.equipos, reportes:d.reportes, pedidos:d.pedidos, empresa:'ProClima SRL (demo)', telefono:'', webUrl: location.href.split('?')[0]}; },
+  getData(){ const d = this.db(); return {clientes:d.clientes, equipos:d.equipos, reportes:d.reportes, pedidos:d.pedidos, ...INFO_DEMO, webUrl: location.href.split('?')[0]}; },
   saveCliente(pin,c){ const d=this.db(); if(!c.id){c.id=uid(4); d.clientes.push(c);} else d.clientes[d.clientes.findIndex(x=>x.id===c.id)]=c; this.save(); return c; },
   saveEquipo(pin,e){ const d=this.db(); if(!e.id){e.id=uid(4); d.equipos.push(e);} else d.equipos[d.equipos.findIndex(x=>x.id===e.id)]=e; this.save(); return e; },
-  saveReporte(pin,r){ const d=this.db(); r.id=uid(16); r.fecha=new Date().toISOString(); r.empresa='ProClima SRL (demo)'; r.pdfUrl='';
+  saveReporte(pin,r){ const d=this.db(); r.id=uid(16); r.fecha=new Date().toISOString(); r.empresa=INFO_DEMO.empresa; r.telEmpresa=INFO_DEMO.telefono; r.emailEmpresa=INFO_DEMO.email; r.lemaEmpresa=INFO_DEMO.lema; r.pdfUrl='';
     d.full[r.id]=r; d.reportes.push({id:r.id,fecha:r.fecha,clienteId:r.cliente.id,equipoId:r.equipo.id,cliente:r.cliente.nombre,equipo:r.equipoDesc,tecnico:r.tecnico,servicio:r.servicio,estadoGeneral:r.estadoGeneral,proximaVisita:r.proximaVisita,pdfUrl:''});
     this.save(); return {id:r.id, fecha:r.fecha, pdfUrl:'', webUrl: location.href.split('?')[0]}; },
   getReporte(id){ return this.db().full[id] || null; },
@@ -548,6 +553,7 @@ const equiposDe = cid => S.data.equipos.filter(e => e.clienteId === cid);
 const esInv = e => e.inverter === true || e.inverter === 'true' || e.inverter === 'TRUE';
 const descEquipo = e => `${TIPOS[e.tipo]?.n || e.tipo}${esInv(e) ? ' inverter' : ''} ${e.marca||''} ${e.modelo||''}`.replace(/\s+/g,' ').trim();
 function toast(msg){ const t = document.createElement('div'); t.className='toast'; t.textContent=msg; document.body.appendChild(t); setTimeout(()=>t.remove(), 2600); }
+function fmtTel(t){ const d = String(t||'').replace(/\D/g,''); return /^549\d{10}$/.test(d) ? `+54 9 ${d.slice(3,5)} ${d.slice(5,9)} ${d.slice(9)}` : t; }
 function telWA(tel){
   let d = String(tel||'').replace(/\D/g,'');
   if (!d) return '';
@@ -716,7 +722,8 @@ function renderFalla(){
     <div class="card"><label style="margin-top:0">Nombre *</label><input id="fNom" data-ff="nombre" autocomplete="name" value="${esc(F.nombre)}">
       <label>WhatsApp *</label><input id="fTelC" data-ff="telefono" inputmode="tel" autocomplete="tel" placeholder="Ej: 11 4567 8901" value="${esc(F.telefono)}">
       <label>Dirección *</label><input id="fDirC" data-ff="direccion" autocomplete="street-address" placeholder="Calle, número, localidad" value="${esc(F.direccion)}">
-      <label>¿Algo más que nos quieras contar?${F.prob.includes('otro')?' *':''}</label><textarea id="fCom" data-ff="comentario">${esc(F.comentario)}</textarea></div>`;
+      <label>¿Algo más que nos quieras contar?${F.prob.includes('otro')?' *':''}</label><textarea id="fCom" data-ff="comentario">${esc(F.comentario)}</textarea></div>
+    ${F.info.horario || F.info.telefono ? `<p class="mute center">${esc(F.info.horario||'')}${F.info.horario?' · ':''}Atención de emergencias técnicas${F.info.telefono?'<br>WhatsApp '+esc(fmtTel(F.info.telefono)):''}${F.info.email?' · '+esc(F.info.email):''}</p>` : ''}`;
   $('#bar').innerHTML = `<div class="bar"><button class="btn" data-act="fEnviar">Enviar aviso${F.prob.length?` (${F.prob.length})`:''}</button></div>`;
 }
 async function enviarFalla(btn){
@@ -902,7 +909,8 @@ function htmlReporte(r){
   const med = (r.mediciones||[]).filter(m=>m.valor!=='');
   const bloque = (t, v) => v ? `<h3>${t}</h3><p style="white-space:pre-wrap;margin:0">${esc(v)}</p>` : '';
   return `<div class="card rep">
-    <div class="head"><b style="font-size:18px">${esc(r.empresa||'')}</b>${r.telEmpresa?`<div class="mute">${esc(r.telEmpresa)}</div>`:''}</div>
+    <div class="head"><b style="font-size:18px">${esc(r.empresa||'')}</b>${r.lemaEmpresa?`<div class="sub">${esc(r.lemaEmpresa)}</div>`:''}
+      ${r.telEmpresa||r.emailEmpresa?`<div class="sub">${esc([r.telEmpresa && fmtTel(r.telEmpresa), r.emailEmpresa].filter(Boolean).join(' · '))}</div>`:''}</div>
     <h2 style="margin-bottom:4px">${esc(r.servicio)}</h2><div class="mute">${fmtFecha(r.fecha)}</div>
     <p class="estado-gral" style="color:${{'Funciona correctamente':'var(--ok)','Funciona con observaciones':'var(--ajust)','Requiere reparación':'var(--reemp)','Fuera de servicio':'var(--falla)'}[r.estadoGeneral]||'inherit'}">${esc(r.estadoGeneral)}</p>
     <table><tr><th>Cliente</th><td>${esc(r.cliente.nombre)}<div class="mute">${esc(r.cliente.direccion||'')}</div></td></tr>
@@ -941,7 +949,7 @@ async function abrirReporte(id){
 async function cargar(){
   const d = await api('getData', S.pin);
   S.data = d; S.webUrl = d.webUrl;
-  $('#titulo').textContent = d.empresa || 'ProClima SRL';
+  $('#titulo').textContent = d.empresa || 'ProClima Termomecánica SRL';
 }
 async function guardarReporte(btn){
   const d = S.draft, e = equipo(d.equipoId), c = cliente(d.clienteId);
@@ -967,7 +975,7 @@ async function guardarReporte(btn){
     r.fotos = fs.map(f => ({id: f.driveId || f.id, lado: f.lado, parte: f.parte, cap: f.cap,
       url: f.driveId ? `https://drive.google.com/thumbnail?id=${f.driveId}&sz=w1200` : f.data}));
     const res = await api('saveReporte', S.pin, r);
-    Object.assign(r, res); r.empresa = r.empresa || S.data.empresa; r.telEmpresa = S.data.telefono;
+    Object.assign(r, res); r.empresa = r.empresa || S.data.empresa; r.telEmpresa = r.telEmpresa || S.data.telefono; r.emailEmpresa = r.emailEmpresa || S.data.email; r.lemaEmpresa = r.lemaEmpresa || S.data.lema;
     S.data.reportes.push({id:r.id, fecha:r.fecha, clienteId:c.id, equipoId:e.id, cliente:c.nombre, equipo:r.equipoDesc, tecnico:r.tecnico, servicio:r.servicio, estadoGeneral:r.estadoGeneral, pdfUrl:r.pdfUrl});
     ls.set('aa_tecnico', d.tecnico); ls.del('aa_draft'); fs.forEach(f => idb.del(f.id)); S.draft = null;
     S.view = 'reporte'; S.param = r; render(); window.scrollTo(0,0); toast('Reporte guardado');
@@ -1062,8 +1070,8 @@ document.addEventListener('click', async ev => {
       break; }
     case 'cliDesdePed': { const p = S.data.pedidos.find(x => x.id === id);
       formCliente('', '', {nombre:p.nombre, telefono:String(p.telefono).replace(/\D/g,''), direccion:p.direccion, notas:'Pedido: '+p.problemas}); break; }
-    case 'verForm': S.publico = true; F.preview = true; F.info = {empresa:S.data.empresa, telefono:S.data.telefono}; resetFalla(); $('#nav').hidden = true; $('#hdrBtn').innerHTML=''; renderFalla(); window.scrollTo(0,0); break;
-    case 'salirForm': S.publico = false; F.preview = false; resetFalla(); $('#titulo').textContent = S.data.empresa || 'ProClima SRL'; go('pedidos'); break;
+    case 'verForm': S.publico = true; F.preview = true; F.info = {empresa:S.data.empresa, telefono:S.data.telefono, email:S.data.email, horario:S.data.horario}; resetFalla(); $('#nav').hidden = true; $('#hdrBtn').innerHTML=''; renderFalla(); window.scrollTo(0,0); break;
+    case 'salirForm': S.publico = false; F.preview = false; resetFalla(); $('#titulo').textContent = S.data.empresa || 'ProClima Termomecánica SRL'; go('pedidos'); break;
     case 'fProb': { const k = el.dataset.v; F.prob = F.prob.includes(k) ? F.prob.filter(x=>x!==k) : [...F.prob, k]; const y = window.scrollY; renderFalla(); window.scrollTo(0,y); break; }
     case 'fSet': { F[el.dataset.g] = el.dataset.v; const y = window.scrollY; renderFalla(); window.scrollTo(0,y); break; }
     case 'fEnviar': enviarFalla(el); break;

@@ -1,5 +1,5 @@
 /**
- * ProClima SRL — backend en Google Apps Script.
+ * ProClima Termomecánica SRL — backend en Google Apps Script.
  * Guarda clientes, equipos y reportes en la planilla de Google Sheets
  * a la que está vinculado este script, y genera el PDF de cada reporte en Drive.
  *
@@ -17,8 +17,11 @@ const HOJAS = {
 };
 
 const CONFIG_DEFAULT = [
-  ['EMPRESA', 'ProClima SRL'],
-  ['TELEFONO', ''],
+  ['EMPRESA', 'ProClima Termomecánica SRL'],
+  ['TELEFONO', '5491169415916'],
+  ['EMAIL', 'proclimaservicios@gmail.com'],
+  ['HORARIO', 'Lunes a viernes de 8 a 18 hs'],
+  ['LEMA', 'Soluciones Integrales en Climatización & HVAC'],
   ['PIN', '1234'],
   ['CARPETA_PDF', ''],
 ];
@@ -27,7 +30,7 @@ const CONFIG_DEFAULT = [
 
 function doGet() {
   return HtmlService.createHtmlOutputFromFile('Index')
-    .setTitle(config_().EMPRESA || 'ProClima SRL')
+    .setTitle(config_().EMPRESA || 'ProClima Termomecánica SRL')
     .addMetaTag('viewport', 'width=device-width, initial-scale=1, maximum-scale=1');
 }
 
@@ -51,9 +54,12 @@ function setup() {
     cfg.getRange(1, 1, CONFIG_DEFAULT.length, 2).setValues(CONFIG_DEFAULT);
     cfg.getRange('B:B').setNumberFormat('@');
   }
+  // Agrega claves de Config nuevas sin pisar las que ya existen
+  const actual = config_();
+  CONFIG_DEFAULT.forEach(function (kv) { if (!(kv[0] in actual)) setConfig_(kv[0], kv[1]); });
   const c = config_();
   if (!c.CARPETA_PDF) {
-    const carpeta = DriveApp.createFolder('Reportes PDF - ' + (c.EMPRESA || 'ProClima SRL'));
+    const carpeta = DriveApp.createFolder('Reportes PDF - ' + (c.EMPRESA || 'ProClima Termomecánica SRL'));
     setConfig_('CARPETA_PDF', carpeta.getId());
   }
   const def = ss.getSheetByName('Hoja 1') || ss.getSheetByName('Sheet1');
@@ -79,6 +85,9 @@ function getData(pin) {
     pedidos: filas_('Pedidos'),
     empresa: config_().EMPRESA,
     telefono: config_().TELEFONO,
+    email: config_().EMAIL || '',
+    horario: config_().HORARIO || '',
+    lema: config_().LEMA || '',
     webUrl: ScriptApp.getService().getUrl(),
   };
 }
@@ -104,6 +113,8 @@ function saveReporte(pin, r) {
       url: 'https://drive.google.com/thumbnail?id=' + f.id + '&sz=w1200' };
   });
   r.telEmpresa = cfg.TELEFONO;
+  r.emailEmpresa = cfg.EMAIL || '';
+  r.lemaEmpresa = cfg.LEMA || '';
 
   // PDF en Drive, visible para cualquiera con el link
   let pdfUrl = '';
@@ -161,7 +172,7 @@ function fotoData_(id) {
 /** Pública: datos de la empresa para el formulario de fallas. */
 function getInfo() {
   const c = config_();
-  return { empresa: c.EMPRESA || '', telefono: c.TELEFONO || '' };
+  return { empresa: c.EMPRESA || '', telefono: c.TELEFONO || '', email: c.EMAIL || '', horario: c.HORARIO || '' };
 }
 
 /** Pública: el cliente avisa una falla desde el link ?falla. */
@@ -311,11 +322,13 @@ function htmlPdf_(r) {
   const med = (r.mediciones || []).filter(function (m) { return m.valor !== ''; });
   const fecha = Utilities.formatDate(new Date(r.fecha), 'America/Argentina/Buenos_Aires', 'dd/MM/yyyy HH:mm');
   return '<html><head><meta charset="utf-8"><style>' +
-    'body{font-family:Arial,sans-serif;font-size:11px;color:#222}h1{font-size:18px;margin:0}' +
+    'body{font-family:Arial,sans-serif;font-size:11px;color:#222}h1{font-size:18px;margin:0;color:#fff}' +
+    '.top{background:#0c3b5e;color:#fff;padding:10px 12px;border-bottom:4px solid #1b78c4}.top div{color:#c9dbea}' +
     'h2{font-size:14px;margin:14px 0 4px}h3{font-size:12px;margin:12px 0 4px}' +
     'table{width:100%;border-collapse:collapse}td,th{border:1px solid #ccc;padding:4px;text-align:left;vertical-align:top}' +
     'th{background:#eee}.box{border:1px solid #ccc;padding:6px;margin-top:4px}</style></head><body>' +
-    '<h1>' + esc_(r.empresa) + '</h1><div>' + esc_(r.telEmpresa) + '</div>' +
+    '<div class="top"><h1>' + esc_(r.empresa) + '</h1><div>' + esc_(r.lemaEmpresa || '') + '</div><div>' +
+    esc_([r.telEmpresa ? '+' + r.telEmpresa : '', r.emailEmpresa].filter(String).join(' · ')) + '</div></div>' +
     '<h2>Reporte de ' + esc_(r.servicio).toLowerCase() + ' — ' + fecha + '</h2>' +
     '<table><tr><th>Cliente</th><td>' + esc_(r.cliente.nombre) + '<br>' + esc_(r.cliente.direccion) + '</td>' +
     '<th>Equipo</th><td>' + esc_(r.equipoDesc) + '<br>Ubicación: ' + esc_(r.equipo.ubicacion) +

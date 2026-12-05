@@ -1,4 +1,4 @@
-# ProClima SRL — App de mantenimiento de aires acondicionados
+# ProClima Termomecánica SRL — App de mantenimiento de aires acondicionados
 
 Web app para el celular del técnico. Gratis: corre en Google Apps Script y guarda todo en una planilla de Google Sheets.
 
@@ -18,8 +18,9 @@ Web app para el celular del técnico. Gratis: corre en Google Apps Script y guar
 4. Botón **+** → **HTML** → nombre `Index` (sin `.html`) → pegá el contenido de `Index.html`.
 5. Guardá. Arriba elegí la función `setup` y tocá **▶ Ejecutar**. Aceptá los permisos (Google avisa "app no verificada": **Configuración avanzada → Ir a…**). Esto crea las hojas `Clientes`, `Equipos`, `Reportes`, `Config` y una carpeta en Drive para los PDF.
 6. En la hoja **Config** cambiá:
-   - `EMPRESA`: ya viene `ProClima SRL` (es el nombre que sale en la app, los reportes y el PDF).
-   - `TELEFONO`: el de la empresa (sale en el reporte).
+   - `EMPRESA`: ya viene `ProClima Termomecánica SRL` (es el nombre que sale en la app, los reportes y el PDF).
+   - `TELEFONO`: ya viene `5491169415916`. Es el WhatsApp que recibe los avisos de falla: cambialo si tiene que ser el otro número.
+   - `EMAIL`, `HORARIO`, `LEMA`: ya vienen con los datos del folleto; salen en el reporte y en el formulario de fallas.
    - `PIN`: **cambiá el 1234**.
 7. En Apps Script: **Implementar → Nueva implementación → tipo: Aplicación web**
    - Ejecutar como: **Yo**
