@@ -99,6 +99,16 @@ textarea{min-height:76px;resize:vertical}
 .fbtns{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:8px}
 .fbtns .btn{padding:12px 8px;font-size:15px}
 .cam{font-size:13px;color:var(--brand);font-weight:700;white-space:nowrap}
+.lados{display:flex;gap:8px;overflow-x:auto;padding-bottom:4px;margin-bottom:10px;scroll-snap-type:x proximity}
+.lados button{flex:none;border:2px solid var(--line);background:var(--card);border-radius:12px;padding:10px 12px;font-weight:700;font-size:14px;color:var(--mute);scroll-snap-align:start;max-width:220px;text-align:left;line-height:1.25}
+.lados button.on{border-color:var(--brand);color:var(--brand);background:var(--soft)}
+.lados button small{display:block;font-weight:600;font-size:12px}
+.uni{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr) auto;gap:6px;align-items:center;margin-top:6px}
+.uni input,.uni select{padding:10px}
+.uni button{border:0;background:var(--soft);color:var(--falla);border-radius:10px;width:40px;height:40px;font-weight:800}
+.aviso{border-color:var(--reemp)}
+.venc{color:var(--falla);font-weight:700}.pronto{color:var(--reemp);font-weight:700}
+.logo{max-height:46px;max-width:160px;display:block;margin-bottom:8px;background:#fff;border-radius:6px;padding:4px}
 .legend{display:flex;flex-wrap:wrap;gap:6px 12px;font-size:12px;color:var(--mute);margin:8px 0}
 .legend i{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:4px;vertical-align:-1px}
 /* Hoja inferior */
@@ -125,7 +135,7 @@ textarea{min-height:76px;resize:vertical}
 <body>
 <header><h1 id="titulo">ProClima Termomecánica SRL</h1><span id="hdrBtn"></span></header>
 <nav id="nav" hidden>
-  <button data-act="go" data-v="clientes">Clientes</button>
+  <button data-act="go" data-v="clientes">Clientes<span id="navBadgeC"></span></button>
   <button data-act="go" data-v="nuevo">Service</button>
   <button data-act="go" data-v="reportes">Reportes</button>
   <button data-act="go" data-v="pedidos">Pedidos<span id="navBadge"></span></button>
@@ -176,6 +186,10 @@ const P = {
   valv3v:['Válvula de 2 / 3 vías','Actuador, cierre, pérdidas'],
   purgador:['Purgador de aire','Sacar aire del circuito'],
   aislAgua:['Aislación de cañerías','Condensación, roturas'],
+  branch:['Derivaciones / branch kits / cajas BS','Pérdidas, aislación, soldaduras'],
+  comunicacion:['Cableado de comunicación','Errores de comunicación, borneras, direccionamiento'],
+  controlCentral:['Control central / BMS','Alarmas, programación, historial de errores'],
+  valvEEV:['Válvula de expansión electrónica (EEV)','Funcionamiento, bobina'],
   estructura:['Estructura / carcasa de la torre','Óxido, fijaciones'],
   serpCond:['Serpentina condensadora','Limpieza, aletas'],
   ventExt:['Hélice ventilador exterior','Estado, fijación'],
@@ -201,8 +215,8 @@ const TIPOS = {
   cassette: {n:'Cassette', int:'cassette', ext:'cond'},
   pisotecho:{n:'Piso-techo', int:'pisotecho', ext:'cond'},
   ducto:    {n:'Baja silueta / ductos', int:'ducto', ext:'cond'},
-  multi:    {n:'VRV / VRF (multi split)', int:'pared', ext:'grande'},
-  central:  {n:'Central dividido (manejadora + condensadora)', int:'ducto', ext:'grande', correa:true},
+  multi:    {n:'VRV / VRF (multi split)', int:'pared', ext:'grande', li:'Unidad interior', le:'Condensadora VRV / VRF'},
+  central:  {n:'Central dividido (manejadora + condensadora)', int:'ducto', ext:'grande', correa:true, li:'Manejadora', le:'Condensadora'},
   ventana:  {n:'Ventana / compacto', int:'ventanaInt', ext:'ventanaExt', li:'Lado interior', le:'Lado exterior'},
   auto:     {n:'Rooftop / autocontenido (por aire)', int:'autoEvap', ext:'grande', correa:true, li:'Sección evaporadora', le:'Sección condensadora'},
   chiller:  {n:'Chiller (agua helada) + fan coils', int:'fancoil', ext:'chiller', li:'Fan coil / manejadora', le:'Chiller'},
@@ -227,6 +241,37 @@ const MEDICIONES = [
   ['cons2','Consumo compresor 2','A',['chiller']],
   ['consTorre','Consumo motor torre','A',['torre']],
 ];
+/* Equipos centrales que tienen varias unidades interiores / terminales */
+const CON_UNIDADES = {multi:['cassette','ducto','pared','pisotecho'], chiller:['fancoil','ducto'], central:['ducto','pisotecho','cassette']};
+const UNI_N = {pared:'Split de pared', cassette:'Cassette', pisotecho:'Piso-techo', ducto:'Ducto / manejadora', fancoil:'Fan coil'};
+const EXTRA = {multi:{ext:['branch','comunicacion','controlCentral'], u:['valvEEV','comunicacion']}, chiller:{ext:['controlCentral']}};
+function unidadesDe(e){
+  try { const u = typeof e.unidades === 'string' ? JSON.parse(e.unidades || '[]') : (e.unidades || []); return Array.isArray(u) ? u : []; }
+  catch(x){ return []; }
+}
+function ladosDe(e){
+  const t = TIPOS[e.tipo] || TIPOS.pared, us = unidadesDe(e), [li, le] = etiquetas(e.tipo);
+  if (CON_UNIDADES[e.tipo] && us.length)
+    return [{k:'ext', diag:t.ext, n:le}, ...us.map((u,i) => ({k:'u'+i, diag: DIAG[u.tipo] ? u.tipo : t.int, uni:true,
+      n:(UNI_N[u.tipo] || 'Unidad') + (u.ubicacion ? ' · ' + u.ubicacion : ''), sub:'Unidad ' + (i+1)}))];
+  return [{k:'int', diag:t.int, n:li}, {k:'ext', diag:t.ext, n:le}];
+}
+/* Contratos de mantenimiento periódico */
+const FREC = [['','Sin contrato'],['1','Mensual'],['2','Bimestral'],['3','Trimestral'],['4','Cuatrimestral'],['6','Semestral'],['12','Anual']];
+function ultimoService(eid){ return S.data.reportes.filter(r => r.equipoId === eid).map(r => r.fecha).sort().pop() || ''; }
+function proximoDe(e){
+  const m = parseInt(e.frecuencia); if (!m) return null;
+  const u = ultimoService(e.id);
+  if (!u) return {estado:'venc', txt:'sin service registrado', dias:-9999};
+  const d = new Date(u); d.setMonth(d.getMonth() + m);
+  const dias = Math.ceil((d - Date.now()) / 864e5), f = d.toLocaleDateString('es-AR');
+  if (dias < 0) return {estado:'venc', txt:`venció el ${f} (hace ${-dias} día${dias===-1?'':'s'})`, dias};
+  if (dias <= 15) return {estado:'pronto', txt:`vence el ${f} (en ${dias} día${dias===1?'':'s'})`, dias};
+  return {estado:'ok', txt:`próximo: ${f}`, dias};
+}
+function agenda(){
+  return S.data.equipos.map(e => ({e, p:proximoDe(e)})).filter(x => x.p && x.p.estado !== 'ok').sort((a,b) => a.p.dias - b.p.dias);
+}
 const etiquetas = tipo => { const t = TIPOS[tipo] || TIPOS.pared; return [t.li || 'Unidad interior', t.le || 'Unidad exterior']; };
 const medsDe = tipo => MEDICIONES.filter(m => !m[3] || m[3].includes(tipo));
 const PROBLEMAS = [
@@ -442,16 +487,18 @@ const DIAG = {
     pts:[['serpCond',300,66],['ventExt',122,104],['motorExt',160,130],['compresor',266,160],['capComp',265,82],['electrica',305,96],['soportes',200,214]]},
 };
 
-function duo(tipo){
-  const t = TIPOS[tipo] || TIPOS.pared, ven = tipo === 'ventana';
-  const fig = (key, cap) => `<figure><svg class="diag" viewBox="0 0 400 250" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="${cap}">${DIAG[key].svg}</svg><figcaption>${cap}</figcaption></figure>`;
-  const [li, le] = etiquetas(tipo);
+function duo(tipo, e){
+  const t = TIPOS[tipo] || TIPOS.pared;
+  const fig = (key, cap) => `<figure><svg class="diag" viewBox="0 0 400 250" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="${esc(cap)}">${DIAG[key].svg}</svg><figcaption>${esc(cap)}</figcaption></figure>`;
+  const [li, le] = etiquetas(tipo), us = e && CON_UNIDADES[tipo] ? unidadesDe(e) : [];
+  if (us.length) return `<div class="duo">${fig(t.ext, le)}${fig(DIAG[us[0].tipo] ? us[0].tipo : t.int, us.length + (us.length === 1 ? ' unidad interior' : ' unidades interiores'))}</div>`;
   return `<div class="duo">${fig(t.int, li)}${fig(t.ext, le)}</div>`;
 }
 
 function partesDe(eq, lado){
   const t = TIPOS[eq.tipo] || TIPOS.pared;
-  const key = lado === 'int' ? t.int : t.ext;
+  const L = ladosDe(eq).find(x => x.k === lado) || {diag: lado === 'ext' ? t.ext : t.int, k:lado};
+  const key = L.diag;
   const d = DIAG[key];
   const inv = eq.inverter === true || eq.inverter === 'true' || eq.inverter === 'TRUE';
   let ids = d.pts.map(p => p[0]);
@@ -459,6 +506,8 @@ function partesDe(eq, lado){
   else ids = ids.filter(i => i !== 'placaInv' && i !== 'sensoresExt');
   if (key === 'cond') ids = ids.filter(i => !['presostatos','filtroDesh','carter'].includes(i));
   if (!t.correa) ids = ids.filter(i => i !== 'correa');
+  const ex = EXTRA[eq.tipo] && EXTRA[eq.tipo][lado === 'ext' ? 'ext' : (L.uni ? 'u' : 'int')];
+  if (ex) ex.forEach(i => { if (!ids.includes(i)) ids.push(i); });
   return {key, ids, pts: Object.fromEntries(d.pts.map(p => [p[0], [p[1], p[2]]]))};
 }
 
@@ -515,20 +564,30 @@ let MEM = null;
 const INFO_DEMO = {empresa:'ProClima Termomecánica SRL (demo)', telefono:'5491169415916', email:'proclimaservicios@gmail.com',
   horario:'Lunes a viernes de 8 a 18 hs', lema:'Soluciones Integrales en Climatización & HVAC'};
 const DEMO = {
-  db(){ if (!MEM) MEM = ls.get('aa_demo_db') || {clientes:[
+  db(){ if (!MEM) MEM = ls.get('aa_demo_db2') || {clientes:[
       {id:'c1',nombre:'Panadería La Espiga',telefono:'1145678901',direccion:'Av. Rivadavia 4500, CABA',notas:'Pedir por Marta'},
+      {id:'c3',nombre:'Edificio Corrientes 1200',telefono:'1150001234',direccion:'Av. Corrientes 1200, CABA',notas:'Administración: Sr. Gómez'},
       {id:'c2',nombre:'Juan Pérez',telefono:'1132109876',direccion:'Mitre 220, Ramos Mejía',notas:''}],
     equipos:[
-      {id:'e1',clienteId:'c1',tipo:'pisotecho',inverter:false,ubicacion:'Salón',marca:'Surrey',modelo:'Piso-techo 15000',capacidad:'15000 fg',refrigerante:'R410A',serie:'',notas:''},
+      {id:'e1',clienteId:'c1',tipo:'pisotecho',inverter:false,frecuencia:'6',ubicacion:'Salón',marca:'Surrey',modelo:'Piso-techo 15000',capacidad:'15000 fg',refrigerante:'R410A',serie:'',notas:''},
       {id:'e2',clienteId:'c1',tipo:'pared',inverter:true,ubicacion:'Oficina',marca:'BGH',modelo:'Silent Air Inverter',capacidad:'3000 fg',refrigerante:'R32',serie:'',notas:''},
-      {id:'e3',clienteId:'c2',tipo:'pared',inverter:false,ubicacion:'Dormitorio',marca:'Philco',modelo:'PHS32',capacidad:'2750 fg',refrigerante:'R410A',serie:'',notas:''}],
+      {id:'e3',clienteId:'c2',tipo:'pared',inverter:false,ubicacion:'Dormitorio',marca:'Philco',modelo:'PHS32',capacidad:'2750 fg',refrigerante:'R410A',serie:'',notas:''},
+      {id:'e4',clienteId:'c3',tipo:'multi',inverter:true,ubicacion:'Azotea',marca:'Daikin',modelo:'VRV IV',capacidad:'20 HP',refrigerante:'R410A',serie:'',notas:'',frecuencia:'3',
+       unidades:JSON.stringify([{tipo:'cassette',ubicacion:'Hall PB'},{tipo:'ducto',ubicacion:'Sala de audiencias'},{tipo:'cassette',ubicacion:'Piso 1 oficinas'},{tipo:'pared',ubicacion:'Sala de servidores'}])},
+      {id:'e5',clienteId:'c3',tipo:'chiller',inverter:false,ubicacion:'Sala de máquinas',marca:'Carrier',modelo:'30RB',capacidad:'60 TR',refrigerante:'R410A',serie:'',notas:'',frecuencia:'1',
+       unidades:JSON.stringify([{tipo:'fancoil',ubicacion:'Piso 2'},{tipo:'fancoil',ubicacion:'Piso 3'},{tipo:'ducto',ubicacion:'UTA planta baja'}])}],
     reportes:[], full:{}, pedidos:[
       {id:'p1',fecha:new Date(Date.now()-3600e3).toISOString(),estado:'Nuevo',nombre:'Laura Gómez',telefono:'1155554321',direccion:'Belgrano 1200, Morón',
        tipo:'Split de pared',ubicacion:'Dormitorio',marca:'Samsung',problemas:'No enfría | Gotea agua adentro',desde:'Esta semana',urgencia:'Es urgente',comentario:'Prende pero tira aire normal'},
       {id:'p2',fecha:new Date(Date.now()-86400e3).toISOString(),estado:'Nuevo',nombre:'Juan Pérez',telefono:'1132109876',direccion:'Mitre 220, Ramos Mejía',
        tipo:'No sé',ubicacion:'Dormitorio',marca:'',problemas:'Hace ruido (afuera)',desde:'Hace más tiempo',urgencia:'Puede esperar unos días',comentario:''}]};
-    if (!MEM.pedidos) MEM.pedidos = []; return MEM; },
-  save(){ ls.set('aa_demo_db', MEM); },
+    if (!MEM.pedidos) MEM.pedidos = [];
+    if (!MEM.reportes.length && !MEM._seedRep){ MEM._seedRep = 1;
+      const hace = d => new Date(Date.now() - d*864e5).toISOString();
+      MEM.reportes.push({id:'r0',fecha:hace(200),clienteId:'c1',equipoId:'e1',cliente:'Panadería La Espiga',equipo:'Piso-techo Surrey',tecnico:'Carlos',servicio:'Mantenimiento preventivo',estadoGeneral:'Funciona correctamente',pdfUrl:''},
+        {id:'r1',fecha:hace(80),clienteId:'c3',equipoId:'e4',cliente:'Edificio Corrientes 1200',equipo:'VRV Daikin',tecnico:'Carlos',servicio:'Mantenimiento preventivo',estadoGeneral:'Funciona correctamente',pdfUrl:''}); }
+    return MEM; },
+  save(){ ls.set('aa_demo_db2', MEM); },
   login(pin){ return String(pin) === '1234'; },
   getInfo(){ return INFO_DEMO; },
   savePedido(p){ const d=this.db(); p.id=uid(8); p.fecha=new Date().toISOString(); p.estado='Nuevo'; d.pedidos.push(p); this.save(); return {id:p.id}; },
@@ -551,7 +610,8 @@ const cliente = id => S.data.clientes.find(c => c.id === id);
 const equipo = id => S.data.equipos.find(e => e.id === id);
 const equiposDe = cid => S.data.equipos.filter(e => e.clienteId === cid);
 const esInv = e => e.inverter === true || e.inverter === 'true' || e.inverter === 'TRUE';
-const descEquipo = e => `${TIPOS[e.tipo]?.n || e.tipo}${esInv(e) ? ' inverter' : ''} ${e.marca||''} ${e.modelo||''}`.replace(/\s+/g,' ').trim();
+const descEquipo = e => { const n = CON_UNIDADES[e.tipo] ? unidadesDe(e).length : 0;
+  return `${TIPOS[e.tipo]?.n || e.tipo}${esInv(e) ? ' inverter' : ''} ${e.marca||''} ${e.modelo||''}${n ? ` (${n} unidad${n===1?'':'es'} int.)` : ''}`.replace(/\s+/g,' ').trim(); };
 function toast(msg){ const t = document.createElement('div'); t.className='toast'; t.textContent=msg; document.body.appendChild(t); setTimeout(()=>t.remove(), 2600); }
 function fmtTel(t){ const d = String(t||'').replace(/\D/g,''); return /^549\d{10}$/.test(d) ? `+54 9 ${d.slice(3,5)} ${d.slice(5,9)} ${d.slice(9)}` : t; }
 function telWA(tel){
@@ -593,6 +653,8 @@ function render(){
   document.querySelectorAll('nav button').forEach(b => b.classList.toggle('on', b.dataset.v === S.view || (S.view==='cliente' && b.dataset.v==='clientes') || (S.view==='reporte' && b.dataset.v==='reportes')));
   const nuevos = (S.data?.pedidos||[]).filter(p => p.estado === 'Nuevo').length;
   $('#navBadge').innerHTML = nuevos ? `<span class="badge">${nuevos}</span>` : '';
+  const venc = S.data ? agenda().filter(x => x.p.estado === 'venc').length : 0;
+  $('#navBadgeC').innerHTML = venc ? `<span class="badge">${venc}</span>` : '';
   $('#hdrBtn').innerHTML = S.data ? '<button data-act="salir">Salir</button>' : '';
   const v = {clientes:vClientes, cliente:vCliente, nuevo:vNuevo, reportes:vReportes, reporte:vReporteTec, pedidos:vPedidos}[S.view];
   $('#app').innerHTML = v();
@@ -614,14 +676,22 @@ function vClientes(){
   const q = (S.param || '').toLowerCase();
   const lista = S.data.clientes.filter(c => !q || (c.nombre+' '+c.direccion+' '+c.telefono).toLowerCase().includes(q))
     .sort((a,b) => a.nombre.localeCompare(b.nombre));
-  return `<div class="row" style="margin-bottom:12px"><input id="buscar" class="grow" placeholder="Buscar cliente, dirección o teléfono" value="${esc(S.param||'')}">
+  const ag = q ? [] : agenda();
+  return `${ag.length ? `<div class="card aviso"><b>Mantenimientos por contrato</b>
+      <div class="list">${ag.map(({e,p}) => { const c = cliente(e.clienteId);
+        return `<div class="item" style="cursor:default"><div class="grow"><b>${esc(c?.nombre||'')}</b>
+          <div class="mute">${esc(descEquipo(e))}${e.ubicacion?' · '+esc(e.ubicacion):''}</div>
+          <div class="${p.estado}">${p.estado==='venc'?'⚠ ':''}${esc((FREC.find(f=>f[0]===String(e.frecuencia))||['',''])[1])} · ${esc(p.txt)}</div></div>
+          <button class="btn sec" data-act="mantEq" data-cli="${e.clienteId}" data-id="${e.id}">Hacer</button></div>`; }).join('')}</div></div>` : ''}
+    <div class="row" style="margin-bottom:12px"><input id="buscar" class="grow" placeholder="Buscar cliente, dirección o teléfono" value="${esc(S.param||'')}">
     <button class="btn" data-act="cliEdit">+ Nuevo</button></div>
     <div class="card list">${lista.length ? lista.map(c => {
-      const n = equiposDe(c.id).length;
+      const n = equiposDe(c.id).length, vc = equiposDe(c.id).filter(e => proximoDe(e)?.estado === 'venc').length;
       const ult = S.data.reportes.filter(r => r.clienteId === c.id).sort((a,b)=>b.fecha.localeCompare(a.fecha))[0];
       return `<div class="item" data-act="verCli" data-id="${c.id}"><div class="grow"><b>${esc(c.nombre)}</b>
         <div class="mute">${esc(c.direccion||'')}</div>
-        <div class="mute">${n} equipo${n===1?'':'s'}${ult ? ' · último service ' + fmtFecha(ult.fecha).slice(0,10) : ''}</div></div><span class="chev">›</span></div>`;
+        <div class="mute">${n} equipo${n===1?'':'s'}${ult ? ' · último service ' + fmtFecha(ult.fecha).slice(0,10) : ''}</div>
+        ${vc ? `<div class="venc">⚠ ${vc} mantenimiento${vc===1?'':'s'} vencido${vc===1?'':'s'}</div>` : ''}</div><span class="chev">›</span></div>`;
     }).join('') : '<p class="mute center">No hay clientes. Tocá “+ Nuevo”.</p>'}</div>`;
 }
 
@@ -638,7 +708,9 @@ function vCliente(){
         <span class="pill">${esc(e.ubicacion||'Sin ubicación')}</span><div><b>${esc(descEquipo(e))}</b></div>
         <div class="mute">${esc([e.capacidad, e.refrigerante, e.serie && 'Serie '+e.serie].filter(Boolean).join(' · '))}</div></div>
         <button class="btn sec" data-act="eqEdit" data-id="${e.id}">✎</button></div>
-        ${duo(e.tipo)}
+        ${(() => { const p = proximoDe(e); return p ? `<div class="${p.estado==='ok'?'mute':p.estado}" style="margin-top:6px">Contrato ${esc((FREC.find(f=>f[0]===String(e.frecuencia))||['',''])[1].toLowerCase())} · ${esc(p.txt)}</div>` : ''; })()}
+        ${CON_UNIDADES[e.tipo] && unidadesDe(e).length ? `<div class="mute" style="margin-top:6px">${unidadesDe(e).map((u,i)=>`${i+1}. ${esc(UNI_N[u.tipo]||u.tipo)}${u.ubicacion?' · '+esc(u.ubicacion):''}`).join('<br>')}</div>` : ''}
+        ${duo(e.tipo, e)}
         <button class="btn full" style="margin-top:10px" data-act="mantEq" data-cli="${c.id}" data-id="${e.id}">Hacer mantenimiento</button></div>`).join('')
       : '<div class="card mute center">Sin equipos cargados.</div>'}
     <h3>Historial</h3>
@@ -774,22 +846,24 @@ function vNuevo(){
         <button class="btn sec" data-act="cliEdit" data-ret="nuevo">+</button></div>
       ${d.clienteId ? `<label>Equipo</label>
         ${eqs.map(e=>`<div class="item list" style="display:flex;gap:10px;align-items:center;padding:10px;border:2px solid ${e.id===d.equipoId?'var(--brand)':'var(--line)'};border-radius:12px;margin-bottom:8px;cursor:pointer" data-act="dEq" data-id="${e.id}">
-          <div class="grow"><span class="pill">${esc(e.ubicacion||'—')}</span><div><b>${esc(descEquipo(e))}</b></div>${duo(e.tipo)}</div>${e.id===d.equipoId?'✔':''}</div>`).join('')}
+          <div class="grow"><span class="pill">${esc(e.ubicacion||'—')}</span><div><b>${esc(descEquipo(e))}</b></div>${duo(e.tipo, e)}</div>${e.id===d.equipoId?'✔':''}</div>`).join('')}
         <button class="btn sec full" data-act="eqEdit" data-cli="${d.clienteId}" data-ret="nuevo">+ Agregar equipo</button>` : ''}
       </div>`;
   }
   const e = equipo(d.equipoId), c = cliente(d.clienteId);
   const cab = `<div class="mute" style="margin-bottom:8px">${esc(c?.nombre)} · ${esc(e ? descEquipo(e) : '')}${e?.ubicacion ? ' · '+esc(e.ubicacion) : ''}</div>`;
   if (S.step === 2){
+    const lados = ladosDe(e);
+    if (!lados.some(l => l.k === S.lado)) S.lado = lados[0].k;
     const {ids} = partesDe(e, S.lado);
     const hechas = ids.filter(i => d.partes[S.lado+':'+i]?.estado).length;
     setBar(`<button class="btn sec" data-act="paso" data-n="1">‹ Atrás</button><button class="btn" data-act="paso" data-n="3">Siguiente ›</button>`);
     return steps + `<h2>2. Revisión del equipo</h2>${cab}
-      <div class="seg" style="margin-bottom:10px"><button class="${S.lado==='int'?'on':''}" data-act="lado" data-v="int">${etiquetas(e.tipo)[0]} ${conteo(e,'int')}</button>
-        <button class="${S.lado==='ext'?'on':''}" data-act="lado" data-v="ext">${etiquetas(e.tipo)[1]} ${conteo(e,'ext')}</button></div>
+      ${lados.length === 2 ? `<div class="seg" style="margin-bottom:10px">${lados.map(l=>`<button class="${S.lado===l.k?'on':''}" data-act="lado" data-v="${l.k}">${esc(l.n)} ${conteo(e,l.k)}</button>`).join('')}</div>`
+        : `<div class="lados">${lados.map(l=>`<button class="${S.lado===l.k?'on':''}" data-act="lado" data-v="${l.k}">${l.sub?`<small>${esc(l.sub)}</small>`:''}${esc(l.n)} <small>${conteo(e,l.k)}</small></button>`).join('')}</div>`}
       <div class="card"><div id="diag"></div>
         <div class="legend">${ESTADOS.map(x=>`<span><i style="background:var(${x[1]})"></i>${x[0]}</span>`).join('')}<span><i style="background:var(--sin)"></i>Sin revisar</span></div>
-        <p class="mute" style="margin:4px 0 0">Tocá un número del dibujo o una parte de la lista.</p></div>
+        <p class="mute" style="margin:4px 0 0">Tocá un número del dibujo o una parte de la lista.${lados.length > 2 ? ' Deslizá la fila de arriba para pasar a cada unidad.' : ''}</p></div>
       <div class="card parts">${ids.map((id,i)=>{ const st = d.partes[S.lado+':'+id];
         return `<div class="p" data-act="parte" data-id="${id}"><span class="num" style="background:${colorEstado(st?.estado)}">${i+1}</span>
           <div class="grow"><b>${P[id][0]}</b><div class="mute">${esc(st?.nota || P[id][1])}</div></div>
@@ -816,9 +890,14 @@ function vNuevo(){
       </div>`;
   }
   // paso 4
-  setBar(`<button class="btn sec" data-act="paso" data-n="3">‹ Atrás</button><button class="btn" data-act="guardar">Guardar reporte</button>`);
+  const faltan = ladosDe(e).map(l => ({l, n: partesDe(e, l.k).ids.filter(i => !d.partes[l.k+':'+i]?.estado).length})).filter(x => x.n);
+  const totalF = faltan.reduce((a,x) => a + x.n, 0);
+  setBar(`<button class="btn sec" data-act="paso" data-n="3">‹ Atrás</button><button class="btn" data-act="guardar">${totalF ? `Guardar igual (${totalF} sin revisar)` : 'Guardar reporte'}</button>`);
   const fallas = Object.entries(d.partes).filter(([k,v])=>v.estado==='Falla').map(([k])=>P[k.split(':')[1]][0]);
   return steps + `<h2>4. Cierre</h2>${cab}
+    ${totalF ? `<div class="card aviso"><b style="color:var(--reemp)">Te faltan revisar ${totalF} parte${totalF===1?'':'s'}</b>
+      <p class="mute" style="margin:4px 0 8px">El cliente las va a ver como “Sin revisar” en el reporte. Marcalas como OK o “No aplica” si corresponde.</p>
+      ${faltan.map(x => `<button class="btn sec full" style="margin-top:6px" data-act="irLado" data-v="${x.l.k}">${esc(x.l.n)}: ${x.n} sin revisar ›</button>`).join('')}</div>` : ''}
     ${fallas.length ? `<div class="card" style="border-color:var(--falla)"><b style="color:var(--falla)">Partes con falla:</b> ${esc(fallas.join(', '))}</div>` : ''}
     <div class="card"><label>Estado general del equipo</label>
       <select data-f="estadoGeneral">${GENERAL.map(s=>`<option ${s===d.estadoGeneral?'selected':''}>${s}</option>`).join('')}</select>
@@ -849,7 +928,7 @@ function pintarDiagrama(){
   const box = $('#diag'); if (!box) return;
   const e = equipo(S.draft.equipoId);
   const {key, ids, pts} = partesDe(e, S.lado);
-  const hs = ids.map((id,i)=>{ const [x,y] = pts[id]; const st = S.draft.partes[S.lado+':'+id];
+  const hs = ids.map((id,i)=>{ if (!pts[id]) return ''; const [x,y] = pts[id]; const st = S.draft.partes[S.lado+':'+id];
     return `<g class="hs ${S.sel===id?'sel':''}" data-act="parte" data-id="${id}" role="button" aria-label="${P[id][0]}">
       <circle cx="${x}" cy="${y}" r="13" fill="${colorEstado(st?.estado)}"/><text x="${x}" y="${y}">${i+1}</text></g>`; }).join('');
   box.innerHTML = `<svg class="diag" viewBox="0 0 400 250" xmlns="http://www.w3.org/2000/svg">${DIAG[key].svg}${hs}</svg>`;
@@ -881,8 +960,17 @@ function formCliente(id, ret, pre){
     <div class="row" style="margin-top:14px"><button class="btn sec grow" data-act="cerrar">Cancelar</button>
     <button class="btn grow" data-act="guardarCli" data-id="${id||''}" data-ret="${ret||''}">Guardar</button></div></div></div>`;
 }
+function uniEditor(tipo){
+  const ops = CON_UNIDADES[tipo]; if (!ops) return '';
+  return `<label>Unidades interiores / terminales</label>
+    <p class="mute" style="margin:0">Cargá cada unidad que se revisa (ej: cassette del hall, fan coil piso 2). Si no cargás ninguna se revisa como un solo equipo.</p>
+    ${S.formU.map((u,i)=>`<div class="uni"><select data-ui="${i}" data-uf="tipo">${ops.map(o=>`<option value="${o}" ${o===u.tipo?'selected':''}>${UNI_N[o]}</option>`).join('')}</select>
+      <input data-ui="${i}" data-uf="ubicacion" placeholder="Ubicación" value="${esc(u.ubicacion||'')}"><button data-act="uDel" data-v="${i}" aria-label="Quitar unidad">✕</button></div>`).join('')}
+    <button class="btn sec full" style="margin-top:8px" data-act="uAdd">+ Agregar unidad</button>`;
+}
 function formEquipo(id, clienteId, ret){
-  const e = id ? equipo(id) : {clienteId, tipo:'pared', inverter:false, ubicacion:'', marca:'', modelo:'', capacidad:'', refrigerante:'R410A', serie:'', notas:''};
+  const e = id ? equipo(id) : {clienteId, tipo:'pared', inverter:false, ubicacion:'', marca:'', modelo:'', capacidad:'', refrigerante:'R410A', serie:'', notas:'', frecuencia:''};
+  S.formU = unidadesDe(e).map(u => ({...u}));
   $('#modal').innerHTML = `<div class="sheet-bg"><div class="sheet"><h2>${id?'Editar':'Nuevo'} equipo</h2>
     <label>Tipo de equipo</label><select id="fTipo">${Object.entries(TIPOS).map(([k,t])=>`<option value="${k}" ${k===e.tipo?'selected':''}>${t.n}</option>`).join('')}</select>
     <div id="fPrev">${duo(e.tipo)}</div>
@@ -893,6 +981,8 @@ function formEquipo(id, clienteId, ret){
     <div><label>Capacidad</label><input id="fCap" placeholder="3000 fg / 12000 BTU" value="${esc(e.capacidad)}"></div>
     <div><label>Refrigerante</label><select id="fRef">${['R410A','R32','R22','R407C','R134a','Otro'].map(x=>`<option ${x===e.refrigerante?'selected':''}>${x}</option>`).join('')}</select></div></div>
     <label>N° de serie</label><input id="fSerie" value="${esc(e.serie)}">
+    <div id="fUni">${uniEditor(e.tipo)}</div>
+    <label>Contrato de mantenimiento</label><select id="fFrec">${FREC.map(([v,n])=>`<option value="${v}" ${String(e.frecuencia||'')===v?'selected':''}>${n}</option>`).join('')}</select>
     <label>Notas</label><textarea id="fNotasE">${esc(e.notas)}</textarea>
     <datalist id="marcas">${['BGH','Surrey','Carrier','Midea','LG','Samsung','Philco','Hisense','TCL','Daikin','Fujitsu','Mitsubishi','York','Trane','Gree','Electra','Noblex','Kelvinator','Westinghouse','Hitachi','Panasonic','Sanyo','Coventry','Atma','Rheem'].map(m=>`<option value="${m}">`).join('')}</datalist>
     <div class="row" style="margin-top:14px"><button class="btn sec grow" data-act="cerrar">Cancelar</button>
@@ -909,14 +999,14 @@ function htmlReporte(r){
   const med = (r.mediciones||[]).filter(m=>m.valor!=='');
   const bloque = (t, v) => v ? `<h3>${t}</h3><p style="white-space:pre-wrap;margin:0">${esc(v)}</p>` : '';
   return `<div class="card rep">
-    <div class="head"><b style="font-size:18px">${esc(r.empresa||'')}</b>${r.lemaEmpresa?`<div class="sub">${esc(r.lemaEmpresa)}</div>`:''}
+    <div class="head">${fotoSrc({url:r.logoUrl}) ? `<img class="logo" src="${fotoSrc({url:r.logoUrl})}" alt="Logo">` : ''}<b style="font-size:18px">${esc(r.empresa||'')}</b>${r.lemaEmpresa?`<div class="sub">${esc(r.lemaEmpresa)}</div>`:''}
       ${r.telEmpresa||r.emailEmpresa?`<div class="sub">${esc([r.telEmpresa && fmtTel(r.telEmpresa), r.emailEmpresa].filter(Boolean).join(' · '))}</div>`:''}</div>
     <h2 style="margin-bottom:4px">${esc(r.servicio)}</h2><div class="mute">${fmtFecha(r.fecha)}</div>
     <p class="estado-gral" style="color:${{'Funciona correctamente':'var(--ok)','Funciona con observaciones':'var(--ajust)','Requiere reparación':'var(--reemp)','Fuera de servicio':'var(--falla)'}[r.estadoGeneral]||'inherit'}">${esc(r.estadoGeneral)}</p>
     <table><tr><th>Cliente</th><td>${esc(r.cliente.nombre)}<div class="mute">${esc(r.cliente.direccion||'')}</div></td></tr>
       <tr><th>Equipo</th><td>${esc(r.equipoDesc)}<div class="mute">${esc([r.equipo.ubicacion, r.equipo.capacidad, r.equipo.refrigerante, r.equipo.serie && 'Serie '+r.equipo.serie].filter(Boolean).join(' · '))}</div></td></tr>
       <tr><th>Técnico</th><td>${esc(r.tecnico||'—')}</td></tr></table>
-    ${tabla(r.tituloInt || 'Unidad interior', r.partesInt, 'int')}${tabla(r.tituloExt || 'Unidad exterior', r.partesExt, 'ext')}
+    ${(r.secciones || [{k:'int', titulo:r.tituloInt || 'Unidad interior', partes:r.partesInt}, {k:'ext', titulo:r.tituloExt || 'Unidad exterior', partes:r.partesExt}]).map(x => tabla(esc(x.titulo), x.partes, x.k)).join('')}
     ${med.length ? `<h3>Mediciones</h3><table>${med.map(m=>`<tr><th>${esc(m.nombre)}</th><td>${esc(m.valor)} ${esc(m.unidad)}</td></tr>`).join('')}</table>` : ''}
     ${bloque('Trabajo realizado', r.trabajo)}${bloque('Materiales / repuestos', r.materiales)}
     ${bloque('Observaciones', r.observaciones)}${bloque('Recomendaciones', r.recomendaciones)}${bloque('Próximo mantenimiento sugerido', r.proximaVisita)}
@@ -930,6 +1020,7 @@ function textoWA(r){
 }
 function vReporteTec(){
   const r = S.param;
+  if (r === false) return '<div class="card mute center">Este reporte no está disponible.</div>';
   if (!r) return '<p class="mute center">Cargando reporte…</p>';
   const tel = telWA(r.cliente.telefono);
   return htmlReporte(r) + `<div class="actions noprint">
@@ -941,7 +1032,7 @@ function vReporteTec(){
 }
 async function abrirReporte(id){
   S.view = 'reporte'; S.param = null; render();
-  try { S.param = await api('getReporte', id); } catch(e){ toast('No se pudo cargar: '+e.message); }
+  try { S.param = (await api('getReporte', id)) || false; } catch(e){ toast('No se pudo cargar: '+e.message); }
   render();
 }
 
@@ -955,8 +1046,7 @@ async function guardarReporte(btn){
   const d = S.draft, e = equipo(d.equipoId), c = cliente(d.clienteId);
   const lista = lado => partesDe(e, lado).ids.map(id => ({id, nombre:P[id][0], estado:d.partes[lado+':'+id]?.estado || 'Sin revisar', nota:d.partes[lado+':'+id]?.nota || ''}));
   const r = {cliente:{...c}, equipo:{...e}, equipoDesc: descEquipo(e), servicio:d.servicio, estadoGeneral:d.estadoGeneral,
-    partesInt: lista('int'), partesExt: lista('ext'),
-    tituloInt: etiquetas(e.tipo)[0], tituloExt: etiquetas(e.tipo)[1],
+    secciones: ladosDe(e).map(l => ({k:l.k, titulo:l.n, partes:lista(l.k)})),
     mediciones: medsDe(e.tipo).map(([k,n,u]) => ({nombre:n, unidad:u, valor:(d.med[k]||'').trim()})),
     trabajo:d.trabajo, materiales:d.materiales, observaciones:d.observaciones, recomendaciones:d.recomendaciones,
     proximaVisita:d.proximaVisita, tecnico:d.tecnico};
@@ -975,7 +1065,7 @@ async function guardarReporte(btn){
     r.fotos = fs.map(f => ({id: f.driveId || f.id, lado: f.lado, parte: f.parte, cap: f.cap,
       url: f.driveId ? `https://drive.google.com/thumbnail?id=${f.driveId}&sz=w1200` : f.data}));
     const res = await api('saveReporte', S.pin, r);
-    Object.assign(r, res); r.empresa = r.empresa || S.data.empresa; r.telEmpresa = r.telEmpresa || S.data.telefono; r.emailEmpresa = r.emailEmpresa || S.data.email; r.lemaEmpresa = r.lemaEmpresa || S.data.lema;
+    Object.assign(r, res); r.empresa = r.empresa || S.data.empresa; r.telEmpresa = r.telEmpresa || S.data.telefono; r.emailEmpresa = r.emailEmpresa || S.data.email; r.lemaEmpresa = r.lemaEmpresa || S.data.lema; r.logoUrl = r.logoUrl || S.data.logoUrl || '';
     S.data.reportes.push({id:r.id, fecha:r.fecha, clienteId:c.id, equipoId:e.id, cliente:c.nombre, equipo:r.equipoDesc, tecnico:r.tecnico, servicio:r.servicio, estadoGeneral:r.estadoGeneral, pdfUrl:r.pdfUrl});
     ls.set('aa_tecnico', d.tecnico); ls.del('aa_draft'); fs.forEach(f => idb.del(f.id)); S.draft = null;
     S.view = 'reporte'; S.param = r; render(); window.scrollTo(0,0); toast('Reporte guardado');
@@ -1021,7 +1111,8 @@ document.addEventListener('click', async ev => {
     case 'guardarEq': {
       const e = {id:id||'', clienteId:el.dataset.cli, tipo:$('#fTipo').value, inverter:$('#fInv').checked, ubicacion:$('#fUbi').value.trim(),
         marca:$('#fMarca').value.trim(), modelo:$('#fModelo').value.trim(), capacidad:$('#fCap').value.trim(), refrigerante:$('#fRef').value,
-        serie:$('#fSerie').value.trim(), notas:$('#fNotasE').value.trim()};
+        serie:$('#fSerie').value.trim(), notas:$('#fNotasE').value.trim(), frecuencia:$('#fFrec').value,
+        unidades: CON_UNIDADES[$('#fTipo').value] ? JSON.stringify(S.formU.filter(u => CON_UNIDADES[$('#fTipo').value].includes(u.tipo)).map(u => ({tipo:u.tipo, ubicacion:(u.ubicacion||'').trim()}))) : ''};
       el.disabled = true;
       try {
         const old = id ? equipo(id) : null;
@@ -1038,6 +1129,9 @@ document.addEventListener('click', async ev => {
     case 'descartar': if (confirm('¿Descartar este mantenimiento?')) { ls.del('aa_draft'); S.draft=null; go('clientes'); } break;
     case 'paso': S.step = +el.dataset.n; render(); window.scrollTo(0,0); break;
     case 'lado': S.lado = el.dataset.v; render(); break;
+    case 'irLado': S.lado = el.dataset.v; S.step = 2; render(); window.scrollTo(0,0); break;
+    case 'uAdd': { const ops = CON_UNIDADES[$('#fTipo').value]; S.formU.push({tipo:ops[0], ubicacion:''}); $('#fUni').innerHTML = uniEditor($('#fTipo').value); const ins = document.querySelectorAll('#fUni input[data-uf=ubicacion]'); ins[ins.length-1]?.focus(); break; }
+    case 'uDel': S.formU.splice(+el.dataset.v, 1); $('#fUni').innerHTML = uniEditor($('#fTipo').value); break;
     case 'parte': abrirParte(id); break;
     case 'estado': {
       const k = S.lado+':'+id;
@@ -1095,6 +1189,7 @@ document.addEventListener('input', ev => {
     S.param = t.value; const pos = t.selectionStart; render(); const n = $('#'+t.id); n.focus(); n.setSelectionRange(pos,pos); return;
   }
   if (t.dataset.ff){ F[t.dataset.ff] = t.value; return; }
+  if (t.dataset.ui != null && S.formU?.[+t.dataset.ui]){ S.formU[+t.dataset.ui][t.dataset.uf] = t.value; return; }
   if (!S.draft) return;
   if (t.dataset.f){ S.draft[t.dataset.f] = t.value; guardarDraft(); }
   if (t.dataset.m){ S.draft.med[t.dataset.m] = t.value; guardarDraft();
@@ -1104,7 +1199,7 @@ document.addEventListener('input', ev => {
 document.addEventListener('change', ev => {
   const t = ev.target;
   if (t.dataset.ff){ F[t.dataset.ff] = t.value; }
-  if (t.id === 'fTipo'){ $('#fPrev').innerHTML = duo(t.value); }
+  if (t.id === 'fTipo'){ $('#fPrev').innerHTML = duo(t.value); const ops = CON_UNIDADES[t.value]; if (ops) S.formU = S.formU.map(u => ops.includes(u.tipo) ? u : {...u, tipo:ops[0]}); $('#fUni').innerHTML = uniEditor(t.value); }
   if (t.dataset.foto && t.files?.length && S.draft){
     const {cap, lado, parte} = t.dataset, files = [...t.files];
     S.draft.fotos = S.draft.fotos || [];

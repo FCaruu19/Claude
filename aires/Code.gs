@@ -9,7 +9,7 @@
 const HOJAS = {
   Clientes: ['id', 'nombre', 'telefono', 'direccion', 'notas', 'creado'],
   Equipos: ['id', 'clienteId', 'tipo', 'inverter', 'ubicacion', 'marca', 'modelo',
-    'capacidad', 'refrigerante', 'serie', 'notas', 'creado'],
+    'capacidad', 'refrigerante', 'serie', 'notas', 'creado', 'unidades', 'frecuencia'],
   Pedidos: ['id', 'fecha', 'estado', 'nombre', 'telefono', 'direccion', 'tipo', 'marca', 'ubicacion',
     'problemas', 'desde', 'urgencia', 'comentario'],
   Reportes: ['id', 'fecha', 'clienteId', 'equipoId', 'cliente', 'equipo', 'tecnico',
@@ -22,6 +22,7 @@ const CONFIG_DEFAULT = [
   ['EMAIL', 'proclimaservicios@gmail.com'],
   ['HORARIO', 'Lunes a viernes de 8 a 18 hs'],
   ['LEMA', 'Soluciones Integrales en Climatización & HVAC'],
+  ['LOGO_ID', ''],
   ['PIN', '1234'],
   ['CARPETA_PDF', ''],
 ];
@@ -44,8 +45,14 @@ function setup() {
     if (sh.getLastRow() === 0) {
       sh.appendRow(HOJAS[nombre]);
       sh.setFrozenRows(1);
-      sh.getRange(1, 1, 1, HOJAS[nombre].length).setFontWeight('bold');
+    } else {
+      // Columnas nuevas de versiones posteriores: se agregan al final sin tocar los datos
+      const h = sh.getRange(1, 1, 1, sh.getLastColumn()).getValues()[0];
+      HOJAS[nombre].forEach(function (k) {
+        if (h.indexOf(k) < 0) { sh.getRange(1, sh.getLastColumn() + 1).setValue(k); h.push(k); }
+      });
     }
+    sh.getRange(1, 1, 1, HOJAS[nombre].length).setFontWeight('bold');
     sh.getRange('A:Z').setNumberFormat('@'); // todo como texto (teléfonos, ids)
   });
   let cfg = ss.getSheetByName('Config');
@@ -88,6 +95,7 @@ function getData(pin) {
     email: config_().EMAIL || '',
     horario: config_().HORARIO || '',
     lema: config_().LEMA || '',
+    logoUrl: logoUrl_(),
     webUrl: ScriptApp.getService().getUrl(),
   };
 }
@@ -115,6 +123,7 @@ function saveReporte(pin, r) {
   r.telEmpresa = cfg.TELEFONO;
   r.emailEmpresa = cfg.EMAIL || '';
   r.lemaEmpresa = cfg.LEMA || '';
+  r.logoUrl = logoUrl_();
 
   // PDF en Drive, visible para cualquiera con el link
   let pdfUrl = '';
@@ -160,6 +169,14 @@ function carpetaFotos_() {
   const f = padre.createFolder('Fotos');
   setConfig_('CARPETA_FOTOS', f.getId());
   return f;
+}
+
+/** Logo: subí la imagen a Drive y pegá su ID en Config → LOGO_ID. */
+function logoUrl_() {
+  const id = String(config_().LOGO_ID || '').trim();
+  if (!/^[\w-]{20,}$/.test(id)) return '';
+  try { DriveApp.getFileById(id).setSharing(DriveApp.Access.ANYONE_WITH_LINK, DriveApp.Permission.VIEW); } catch (e) { return ''; }
+  return 'https://drive.google.com/thumbnail?id=' + id + '&sz=w400';
 }
 
 function fotoData_(id) {
@@ -327,14 +344,16 @@ function htmlPdf_(r) {
     'h2{font-size:14px;margin:14px 0 4px}h3{font-size:12px;margin:12px 0 4px}' +
     'table{width:100%;border-collapse:collapse}td,th{border:1px solid #ccc;padding:4px;text-align:left;vertical-align:top}' +
     'th{background:#eee}.box{border:1px solid #ccc;padding:6px;margin-top:4px}</style></head><body>' +
-    '<div class="top"><h1>' + esc_(r.empresa) + '</h1><div>' + esc_(r.lemaEmpresa || '') + '</div><div>' +
+    '<div class="top">' + (r.logoUrl && config_().LOGO_ID ? (function () { const d = fotoData_(config_().LOGO_ID);
+      return d ? '<img src="' + d + '" style="max-height:44px;background:#fff;padding:3px;margin-bottom:6px">' : ''; })() : '') + '<h1>' + esc_(r.empresa) + '</h1><div>' + esc_(r.lemaEmpresa || '') + '</div><div>' +
     esc_([r.telEmpresa ? '+' + r.telEmpresa : '', r.emailEmpresa].filter(String).join(' · ')) + '</div></div>' +
     '<h2>Reporte de ' + esc_(r.servicio).toLowerCase() + ' — ' + fecha + '</h2>' +
     '<table><tr><th>Cliente</th><td>' + esc_(r.cliente.nombre) + '<br>' + esc_(r.cliente.direccion) + '</td>' +
     '<th>Equipo</th><td>' + esc_(r.equipoDesc) + '<br>Ubicación: ' + esc_(r.equipo.ubicacion) +
     '<br>Serie: ' + esc_(r.equipo.serie) + '</td></tr>' +
     '<tr><th>Técnico</th><td>' + esc_(r.tecnico) + '</td><th>Estado general</th><td><b>' + esc_(r.estadoGeneral) + '</b></td></tr></table>' +
-    tabla(r.tituloInt || 'Unidad interior', r.partesInt) + tabla(r.tituloExt || 'Unidad exterior', r.partesExt) +
+    (r.secciones || [{ titulo: r.tituloInt || 'Unidad interior', partes: r.partesInt }, { titulo: r.tituloExt || 'Unidad exterior', partes: r.partesExt }])
+      .map(function (x) { return tabla(esc_(x.titulo), x.partes); }).join('') +
     (med.length ? '<h3>Mediciones</h3><table>' + med.map(function (m) {
       return '<tr><td>' + esc_(m.nombre) + '</td><td>' + esc_(m.valor) + ' ' + esc_(m.unidad) + '</td></tr>';
     }).join('') + '</table>' : '') +

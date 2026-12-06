@@ -8,6 +8,9 @@ Web app para el celular del técnico. Gratis: corre en Google Apps Script y guar
 - **Reporte**: queda en la planilla, se genera el PDF en Drive y sale por WhatsApp con dos links: la versión web (el cliente la abre sin loguearse) y el PDF.
 - **Aviso de fallas del cliente**: link público `URL-de-la-app?falla` (para Instagram, WhatsApp o un sticker con QR en el equipo). El cliente toca el problema (no enfría, hace ruido, sopla fuerte, gotea, etc.), deja sus datos, y el pedido queda en la pestaña **Pedidos** + se abre WhatsApp hacia el número de la empresa (`TELEFONO` en Config, con código de país: `5491145678901`).
 - **Fotos**: en cada parte (antes/después) y generales (antes, después, placa de datos). Se achican en el celular (~200 KB c/u), se suben a la carpeta `Fotos` de Drive al guardar el reporte y aparecen en el reporte web y en el PDF.
+- **Sistemas centrales con varias unidades** (VRV/VRF, chiller con fan coils, central dividido): en el equipo se cargan sus unidades interiores (tipo + ubicación). En el service hay una pestaña por unidad y sale **un solo reporte** con todo.
+- **Contratos**: cada equipo puede tener frecuencia (mensual, trimestral, etc.). En Clientes aparecen arriba los mantenimientos **vencidos** y los que vencen en 15 días, y la pestaña muestra cuántos hay vencidos.
+- **Aviso de partes sin revisar** antes de guardar el reporte, con acceso directo a cada unidad que falta.
 - El técnico entra con un PIN. Un cliente solo puede ver su propio reporte, con un link que no se puede adivinar.
 
 ## Instalación (una sola vez, ~10 minutos)
@@ -27,6 +30,9 @@ Web app para el celular del técnico. Gratis: corre en Google Apps Script y guar
    - Quién tiene acceso: **Cualquier usuario** (si no, el cliente no puede abrir su reporte)
 8. Copiá la URL que te da (termina en `/exec`). Esa es la app.
 9. En el celular del técnico abrí la URL en Chrome → menú ⋮ → **Agregar a la pantalla principal**.
+
+### Logo
+Subí el logo (PNG o JPG) a Google Drive, abrilo, copiá el ID que aparece en la dirección (lo que está entre `/d/` y `/view`) y pegalo en Config → `LOGO_ID`. Sale en el reporte web y en el PDF.
 
 ### Cuando cambies el código
 Si la actualización agrega hojas nuevas (por ejemplo `Pedidos`), volvé a ejecutar `setup` una vez: no borra nada.
