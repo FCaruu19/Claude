@@ -145,6 +145,10 @@ textarea{min-height:76px;resize:vertical}
 <div id="modal"></div>
 
 <script>
+/* Ojo: Apps Script borra todo lo que sigue a dos barras seguidas (lo toma como comentario),
+   así que las URLs se arman con HTTPS en lugar de escribirlas completas. */
+const HTTPS = 'https:' + String.fromCharCode(47, 47);
+const WA = HTTPS + 'wa.me/';
 /* ================== Catálogo de partes ================== */
 const P = {
   filtros:['Filtros de aire','Lavar o reemplazar'],
@@ -489,7 +493,7 @@ const DIAG = {
 
 function duo(tipo, e){
   const t = TIPOS[tipo] || TIPOS.pared;
-  const fig = (key, cap) => `<figure><svg class="diag" viewBox="0 0 400 250" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="${esc(cap)}">${DIAG[key].svg}</svg><figcaption>${esc(cap)}</figcaption></figure>`;
+  const fig = (key, cap) => `<figure><svg class="diag" viewBox="0 0 400 250" role="img" aria-label="${esc(cap)}">${DIAG[key].svg}</svg><figcaption>${esc(cap)}</figcaption></figure>`;
   const [li, le] = etiquetas(tipo), us = e && CON_UNIDADES[tipo] ? unidadesDe(e) : [];
   if (us.length) return `<div class="duo">${fig(t.ext, le)}${fig(DIAG[us[0].tipo] ? us[0].tipo : t.int, us.length + (us.length === 1 ? ' unidad interior' : ' unidades interiores'))}</div>`;
   return `<div class="duo">${fig(t.int, li)}${fig(t.ext, le)}</div>`;
@@ -754,7 +758,7 @@ function cardPedido(p){
     ${p.comentario ? `<p style="margin:8px 0 0;white-space:pre-wrap">“${esc(p.comentario)}”</p>` : ''}
     ${c ? `<p class="mute" style="margin:8px 0 0">✔ Cliente cargado: <b>${esc(c.nombre)}</b></p>` : ''}
     <div class="row" style="margin-top:10px;flex-wrap:wrap">
-      <a class="btn wa grow" target="_blank" href="https://wa.me/${tel}?text=${encodeURIComponent(msg)}">WhatsApp</a>
+      <a class="btn wa grow" target="_blank" href="${WA}${tel}?text=${encodeURIComponent(msg)}">WhatsApp</a>
       ${c ? `<button class="btn sec grow" data-act="verCli" data-id="${c.id}">Ver cliente</button>`
           : `<button class="btn sec grow" data-act="cliDesdePed" data-id="${p.id}">Cargar cliente</button>`}
     </div>
@@ -774,7 +778,7 @@ function renderFalla(){
       `Desde: ${p.desde.toLowerCase()} · ${p.urgencia}\nDirección: ${p.direccion}\n${p.comentario?'Comentario: '+p.comentario+'\n':''}(Pedido N° ${p.id.slice(0,6).toUpperCase()})`;
     $('#app').innerHTML = `<div class="card center" style="margin-top:10px"><div class="big">✅</div><h2>¡Recibimos tu aviso!</h2>
       <p>Para que te respondamos más rápido, mandanos también el mensaje por WhatsApp.</p>
-      <a class="btn wa full" target="_blank" href="https://wa.me/${tel}?text=${encodeURIComponent(msg)}">Enviar por WhatsApp</a>
+      <a class="btn wa full" target="_blank" href="${WA}${tel}?text=${encodeURIComponent(msg)}">Enviar por WhatsApp</a>
       <p class="mute">Número de pedido: <b>${esc(p.id.slice(0,6).toUpperCase())}</b></p>
       ${F.preview ? '<button class="btn sec full" data-act="salirForm">Volver a la app</button>' : '<button class="btn sec full" data-act="fNuevo">Avisar otro problema</button>'}</div>`;
     return;
@@ -931,7 +935,7 @@ function pintarDiagrama(){
   const hs = ids.map((id,i)=>{ if (!pts[id]) return ''; const [x,y] = pts[id]; const st = S.draft.partes[S.lado+':'+id];
     return `<g class="hs ${S.sel===id?'sel':''}" data-act="parte" data-id="${id}" role="button" aria-label="${P[id][0]}">
       <circle cx="${x}" cy="${y}" r="13" fill="${colorEstado(st?.estado)}"/><text x="${x}" y="${y}">${i+1}</text></g>`; }).join('');
-  box.innerHTML = `<svg class="diag" viewBox="0 0 400 250" xmlns="http://www.w3.org/2000/svg">${DIAG[key].svg}${hs}</svg>`;
+  box.innerHTML = `<svg class="diag" viewBox="0 0 400 250">${DIAG[key].svg}${hs}</svg>`;
 }
 
 function abrirParte(id){
@@ -1024,7 +1028,7 @@ function vReporteTec(){
   if (!r) return '<p class="mute center">Cargando reporte…</p>';
   const tel = telWA(r.cliente.telefono);
   return htmlReporte(r) + `<div class="actions noprint">
-    <a class="btn wa full" target="_blank" href="https://wa.me/${tel}?text=${encodeURIComponent(textoWA(r))}">Enviar por WhatsApp${tel?'':' (sin teléfono: elegís el contacto)'}</a>
+    <a class="btn wa full" target="_blank" href="${WA}${tel}?text=${encodeURIComponent(textoWA(r))}">Enviar por WhatsApp${tel?'':' (sin teléfono: elegís el contacto)'}</a>
     ${r.pdfUrl ? `<a class="btn sec full" target="_blank" href="${esc(r.pdfUrl)}">Abrir PDF</a>` : ''}
     <button class="btn sec full" data-act="copiar" data-v="${esc(linkCliente(r))}">Copiar link para el cliente</button>
     <button class="btn sec full" data-act="imprimir">Imprimir / guardar PDF</button>
@@ -1063,7 +1067,7 @@ async function guardarReporte(btn){
       btn.textContent = 'Guardando…';
     }
     r.fotos = fs.map(f => ({id: f.driveId || f.id, lado: f.lado, parte: f.parte, cap: f.cap,
-      url: f.driveId ? `https://drive.google.com/thumbnail?id=${f.driveId}&sz=w1200` : f.data}));
+      url: f.driveId ? `${HTTPS}drive.google.com/thumbnail?id=${f.driveId}&sz=w1200` : f.data}));
     const res = await api('saveReporte', S.pin, r);
     Object.assign(r, res); r.empresa = r.empresa || S.data.empresa; r.telEmpresa = r.telEmpresa || S.data.telefono; r.emailEmpresa = r.emailEmpresa || S.data.email; r.lemaEmpresa = r.lemaEmpresa || S.data.lema; r.logoUrl = r.logoUrl || S.data.logoUrl || '';
     S.data.reportes.push({id:r.id, fecha:r.fecha, clienteId:c.id, equipoId:e.id, cliente:c.nombre, equipo:r.equipoDesc, tecnico:r.tecnico, servicio:r.servicio, estadoGeneral:r.estadoGeneral, pdfUrl:r.pdfUrl});
