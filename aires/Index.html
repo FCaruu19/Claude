@@ -83,6 +83,11 @@ textarea{min-height:76px;resize:vertical}
 .probs button{display:flex;flex-direction:column;align-items:center;gap:4px;border:2px solid var(--line);background:var(--card);border-radius:14px;padding:14px 8px;font-weight:700;font-size:14px;line-height:1.2;min-height:92px;text-align:center}
 .probs button .ic{font-size:28px;line-height:1}
 .probs button.on{border-color:var(--brand);background:var(--soft);color:var(--brand)}
+.probs.tipos{grid-template-columns:repeat(auto-fill,minmax(110px,1fr))}
+.probs.tipos button{min-height:0;padding:8px 6px;font-size:13px}
+.probs.tipos .diag{height:54px;pointer-events:none}
+.etq{position:relative;display:inline-block;margin-top:8px}.etq img{max-width:180px;max-height:180px;border-radius:10px;display:block}
+.etq .x{position:absolute;top:4px;right:4px;border:0;border-radius:50%;width:28px;height:28px;background:rgba(0,0,0,.6);color:#fff}
 .chips{display:flex;flex-wrap:wrap;gap:8px}
 .chips button{border:2px solid var(--line);background:var(--card);border-radius:99px;padding:10px 14px;font-weight:700;font-size:14px}
 .chips button.on{border-color:var(--brand);background:var(--soft);color:var(--brand)}
@@ -753,13 +758,15 @@ function cardPedido(p){
   return `<div class="card"><div class="row"><div class="grow"><b>${esc(p.nombre)}</b> <span class="pill" style="background:var(${col});color:#fff">${esc(p.estado)}</span>
       <div class="mute">${fmtFecha(p.fecha)}${p.urgencia==='Es urgente'?' · <b style="color:var(--falla)">URGENTE</b>':''}</div></div></div>
     <div style="margin:8px 0">${String(p.problemas||'').split(' | ').map(x=>`<span class="tag">${esc(x)}</span>`).join('')}</div>
-    <div class="mute">${esc([p.tipo && p.tipo!=='No sé' ? p.tipo : '', p.marca, p.ubicacion].filter(Boolean).join(' · ') || 'Equipo sin especificar')}${p.desde?' · desde: '+esc(p.desde.toLowerCase()):''}</div>
+    <div class="mute">❄️ ${esc(equipoTxt(p) || 'Equipo sin especificar')}${p.ubicacion?' · 📌 '+esc(p.ubicacion):''}${p.desde?' · desde: '+esc(p.desde.toLowerCase()):''}</div>
+    ${fotoSrc({url:p.foto}) ? `<div class="minis"><a href="${fotoSrc({url:p.foto})}" target="_blank"><img src="${fotoSrc({url:p.foto})}" alt="Etiqueta del equipo" loading="lazy"></a></div>` : ''}
     <div class="mute">📍 ${esc(p.direccion)} · 📞 ${esc(p.telefono)}</div>
     ${p.comentario ? `<p style="margin:8px 0 0;white-space:pre-wrap">“${esc(p.comentario)}”</p>` : ''}
     ${c ? `<p class="mute" style="margin:8px 0 0">✔ Cliente cargado: <b>${esc(c.nombre)}</b></p>` : ''}
     <div class="row" style="margin-top:10px;flex-wrap:wrap">
       <a class="btn wa grow" target="_blank" href="${WA}${tel}?text=${encodeURIComponent(msg)}">WhatsApp</a>
-      ${c ? `<button class="btn sec grow" data-act="verCli" data-id="${c.id}">Ver cliente</button>`
+      ${c ? `<button class="btn sec grow" data-act="verCli" data-id="${c.id}">Ver cliente</button>
+             <button class="btn sec grow" data-act="eqDesdePed" data-id="${p.id}">Cargar equipo</button>`
           : `<button class="btn sec grow" data-act="cliDesdePed" data-id="${p.id}">Cargar cliente</button>`}
     </div>
     <div class="row" style="margin-top:8px">${EST_PEDIDO.filter(x=>x!==p.estado).map(x=>`<button class="btn sec grow" data-act="estPed" data-id="${p.id}" data-v="${x}">${{Nuevo:'Reabrir',Agendado:'Agendar',Resuelto:'Resuelto ✓'}[x]}</button>`).join('')}</div>
@@ -767,14 +774,17 @@ function cardPedido(p){
 }
 
 /* ---------- Formulario público: el cliente avisa una falla ---------- */
-const F = {prob:[], ruido:'', codigo:'', tipo:'No sé', ubicacion:'', marca:'', desde:'', urgencia:'', nombre:'', telefono:'', direccion:'', comentario:'', enviado:null, info:{}, preview:false};
+const F = {prob:[], ruido:'', codigo:'', tipo:'No sé', ubicacion:'', marca:'', modelo:'', capacidad:'', inverter:'', foto:'', desde:'', urgencia:'', nombre:'', telefono:'', direccion:'', comentario:'', enviado:null, info:{}, preview:false};
+const equipoTxt = p => [p.tipo && p.tipo!=='No sé' ? p.tipo : '', p.marca, p.modelo, p.capacidad,
+  p.inverter==='Sí' ? 'inverter' : p.inverter==='No' ? 'on/off' : ''].filter(Boolean).join(' · ');
+const tipoKey = n => Object.keys(TIPOS).find(k => TIPOS[k].n === n) || '';
 function renderFalla(){
   $('#bar').innerHTML = ''; $('#modal').innerHTML = '';
   $('#titulo').textContent = F.info.empresa || 'Service de aires';
   if (F.enviado){
     const p = F.enviado, tel = telWA(F.info.telefono);
     const msg = `Hola! Soy ${p.nombre}. Les escribo por mi aire acondicionado:\n• ${p.problemas.split(' | ').join('\n• ')}\n`+
-      `${p.tipo!=='No sé'?'Equipo: '+[p.tipo,p.marca].filter(Boolean).join(' ')+'\n':''}${p.ubicacion?'Ubicación: '+p.ubicacion+'\n':''}`+
+      `${equipoTxt(p)?'Equipo: '+equipoTxt(p)+'\n':''}${p.ubicacion?'Ubicación: '+p.ubicacion+'\n':''}${p.foto?'(Les mandé foto de la etiqueta en el aviso)\n':''}`+
       `Desde: ${p.desde.toLowerCase()} · ${p.urgencia}\nDirección: ${p.direccion}\n${p.comentario?'Comentario: '+p.comentario+'\n':''}(Pedido N° ${p.id.slice(0,6).toUpperCase()})`;
     $('#app').innerHTML = `<div class="card center" style="margin-top:10px"><div class="big">✅</div><h2>¡Recibimos tu aviso!</h2>
       <p>Para que te respondamos más rápido, mandanos también el mensaje por WhatsApp.</p>
@@ -791,9 +801,19 @@ function renderFalla(){
     ${F.prob.includes('error') ? `<div class="card" style="margin-top:12px"><label style="margin-top:0">¿Qué código o luz muestra?</label><input id="fCodigo" data-ff="codigo" placeholder="Ej: E1, luz verde titila 3 veces" value="${esc(F.codigo)}"></div>` : ''}
     <h3>¿Desde cuándo?</h3><div class="chips">${DESDE.map(x=>chip('desde',x)).join('')}</div>
     <h3>¿Qué tan urgente es?</h3><div class="chips">${URGENCIA.map(x=>chip('urgencia',x)).join('')}</div>
-    <h3>Tu equipo <span class="mute">(si sabés)</span></h3>
-    <div class="card"><label style="margin-top:0">Tipo de equipo</label><select id="fTipoF" data-ff="tipo"><option>No sé</option>${Object.values(TIPOS).map(t=>`<option ${t.n===F.tipo?'selected':''}>${t.n}</option>`).join('')}</select>
-      <div class="grid2"><div><label>Marca</label><input data-ff="marca" value="${esc(F.marca)}"></div><div><label>¿Dónde está?</label><input data-ff="ubicacion" placeholder="Living, local…" value="${esc(F.ubicacion)}"></div></div></div>
+    <h3>¿Qué equipo es?</h3><p class="mute" style="margin-top:-6px">Tocá el que se parezca al tuyo. Si no sabés, dejalo en “No sé”.</p>
+    <div class="probs tipos">${['No sé', ...Object.keys(TIPOS)].map(k => { const t = TIPOS[k], n = t ? t.n : 'No sé';
+      return `<button class="${F.tipo===n?'on':''}" data-act="fSet" data-g="tipo" data-v="${esc(n)}">${t ? `<svg class="diag" viewBox="0 0 400 250" aria-hidden="true">${DIAG[t.int].svg}</svg>` : '<span class="ic">🤷</span>'}${esc(n)}</button>`; }).join('')}</div>
+    <div class="card" style="margin-top:12px">
+      <div class="grid2"><div><label style="margin-top:0">Marca</label><input data-ff="marca" list="marcasF" placeholder="BGH, Surrey…" value="${esc(F.marca)}"></div>
+      <div><label style="margin-top:0">¿Dónde está?</label><input data-ff="ubicacion" placeholder="Living, quirófano 2…" value="${esc(F.ubicacion)}"></div>
+      <div><label>Modelo</label><input data-ff="modelo" value="${esc(F.modelo)}"></div>
+      <div><label>Capacidad</label><input data-ff="capacidad" placeholder="3000 fg / 12000 BTU" value="${esc(F.capacidad)}"></div></div>
+      <label>¿Es inverter?</label><div class="chips">${['Sí','No','No sé'].map(x=>chip('inverter',x)).join('')}</div>
+      <label>Foto de la etiqueta del equipo <span class="mute">(opcional, nos ayuda a ir con el repuesto)</span></label>
+      ${F.foto ? `<div class="etq"><img src="${fotoSrc({data:F.foto})}" alt="Etiqueta"><button class="x" data-act="fFotoX" aria-label="Sacar foto">✕</button></div>`
+        : `<label class="btn sec">📷 Sacar o elegir foto<input id="fFotoEtq" type="file" accept="image/*" capture="environment" hidden></label>`}
+      <datalist id="marcasF">${['BGH','Surrey','Carrier','Midea','LG','Samsung','Philco','Hisense','TCL','Daikin','Fujitsu','Mitsubishi','York','Trane','Gree','Electra','Noblex','Hitachi','Panasonic','Rheem'].map(m=>`<option value="${m}">`).join('')}</datalist></div>
     <h3>Tus datos</h3>
     <div class="card"><label style="margin-top:0">Nombre *</label><input id="fNom" data-ff="nombre" autocomplete="name" value="${esc(F.nombre)}">
       <label>WhatsApp *</label><input id="fTelC" data-ff="telefono" inputmode="tel" autocomplete="tel" placeholder="Ej: 11 4567 8901" value="${esc(F.telefono)}">
@@ -817,16 +837,18 @@ async function enviarFalla(btn){
     if (k==='error' && F.codigo.trim()) return n + ' (' + F.codigo.trim() + ')';
     return n; }).join(' | ');
   const p = {nombre:F.nombre.trim(), telefono:F.telefono.trim(), direccion:F.direccion.trim(), tipo:F.tipo, marca:F.marca.trim(),
+    modelo:F.modelo.trim(), capacidad:F.capacidad.trim(), inverter:F.inverter, foto:F.foto,
     ubicacion:F.ubicacion.trim(), problemas, desde:F.desde, urgencia:F.urgencia, comentario:F.comentario.trim()};
   btn.disabled = true; btn.textContent = 'Enviando…';
   try {
     const res = await api('savePedido', p);
-    F.enviado = {...p, id:res.id};
-    if (S.data && S.data.pedidos) S.data.pedidos.push({...p, id:res.id, fecha:new Date().toISOString(), estado:'Nuevo'});
+    const foto = res.foto !== undefined ? res.foto : p.foto;
+    F.enviado = {...p, foto, id:res.id};
+    if (S.data && S.data.pedidos) S.data.pedidos.push({...p, foto, id:res.id, fecha:new Date().toISOString(), estado:'Nuevo'});
     renderFalla(); window.scrollTo(0,0);
   } catch(e){ btn.disabled = false; btn.textContent = 'Enviar aviso'; toast('No se pudo enviar: ' + (e.message||e)); }
 }
-function resetFalla(){ Object.assign(F, {prob:[], ruido:'', codigo:'', tipo:'No sé', ubicacion:'', marca:'', desde:'', urgencia:'', comentario:'', enviado:null}); }
+function resetFalla(){ Object.assign(F, {prob:[], ruido:'', codigo:'', tipo:'No sé', ubicacion:'', marca:'', modelo:'', capacidad:'', inverter:'', foto:'', desde:'', urgencia:'', comentario:'', enviado:null}); }
 
 function vReportes(){
   const q = (S.param||'').toLowerCase();
@@ -972,8 +994,8 @@ function uniEditor(tipo){
       <input data-ui="${i}" data-uf="ubicacion" placeholder="Ubicación" value="${esc(u.ubicacion||'')}"><button data-act="uDel" data-v="${i}" aria-label="Quitar unidad">✕</button></div>`).join('')}
     <button class="btn sec full" style="margin-top:8px" data-act="uAdd">+ Agregar unidad</button>`;
 }
-function formEquipo(id, clienteId, ret){
-  const e = id ? equipo(id) : {clienteId, tipo:'pared', inverter:false, ubicacion:'', marca:'', modelo:'', capacidad:'', refrigerante:'R410A', serie:'', notas:'', frecuencia:''};
+function formEquipo(id, clienteId, ret, pre){
+  const e = id ? equipo(id) : {clienteId, tipo:'pared', inverter:false, ubicacion:'', marca:'', modelo:'', capacidad:'', refrigerante:'R410A', serie:'', notas:'', frecuencia:'', ...(pre||{})};
   S.formU = unidadesDe(e).map(u => ({...u}));
   $('#modal').innerHTML = `<div class="sheet-bg"><div class="sheet"><h2>${id?'Editar':'Nuevo'} equipo</h2>
     <label>Tipo de equipo</label><select id="fTipo">${Object.entries(TIPOS).map(([k,t])=>`<option value="${k}" ${k===e.tipo?'selected':''}>${t.n}</option>`).join('')}</select>
@@ -1171,6 +1193,10 @@ document.addEventListener('click', async ev => {
     case 'verForm': S.publico = true; F.preview = true; F.info = {empresa:S.data.empresa, telefono:S.data.telefono, email:S.data.email, horario:S.data.horario}; resetFalla(); $('#nav').hidden = true; $('#hdrBtn').innerHTML=''; renderFalla(); window.scrollTo(0,0); break;
     case 'salirForm': S.publico = false; F.preview = false; resetFalla(); $('#titulo').textContent = S.data.empresa || 'ProClima Termomecánica SRL'; go('pedidos'); break;
     case 'fProb': { const k = el.dataset.v; F.prob = F.prob.includes(k) ? F.prob.filter(x=>x!==k) : [...F.prob, k]; const y = window.scrollY; renderFalla(); window.scrollTo(0,y); break; }
+    case 'fFotoX': { F.foto = ''; const y = window.scrollY; renderFalla(); window.scrollTo(0,y); break; }
+    case 'eqDesdePed': { const p = S.data.pedidos.find(x => x.id === id), c = clientePorTel(p.telefono);
+      formEquipo('', c.id, '', {tipo:tipoKey(p.tipo) || 'pared', marca:p.marca||'', modelo:p.modelo||'', capacidad:p.capacidad||'',
+        ubicacion:p.ubicacion||'', inverter:p.inverter==='Sí'}); break; }
     case 'fSet': { F[el.dataset.g] = el.dataset.v; const y = window.scrollY; renderFalla(); window.scrollTo(0,y); break; }
     case 'fEnviar': enviarFalla(el); break;
     case 'fNuevo': resetFalla(); renderFalla(); window.scrollTo(0,0); break;
@@ -1203,6 +1229,11 @@ document.addEventListener('input', ev => {
 document.addEventListener('change', ev => {
   const t = ev.target;
   if (t.dataset.ff){ F[t.dataset.ff] = t.value; }
+  if (t.id === 'fFotoEtq' && t.files?.length){
+    achicarFoto(t.files[0]).then(d => { F.foto = d; const y = window.scrollY; renderFalla(); window.scrollTo(0,y); toast('Foto agregada'); })
+      .catch(() => toast('No se pudo leer la foto'));
+    return;
+  }
   if (t.id === 'fTipo'){ $('#fPrev').innerHTML = duo(t.value); const ops = CON_UNIDADES[t.value]; if (ops) S.formU = S.formU.map(u => ops.includes(u.tipo) ? u : {...u, tipo:ops[0]}); $('#fUni').innerHTML = uniEditor(t.value); }
   if (t.dataset.foto && t.files?.length && S.draft){
     const {cap, lado, parte} = t.dataset, files = [...t.files];

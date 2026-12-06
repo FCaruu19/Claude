@@ -11,7 +11,7 @@ const HOJAS = {
   Equipos: ['id', 'clienteId', 'tipo', 'inverter', 'ubicacion', 'marca', 'modelo',
     'capacidad', 'refrigerante', 'serie', 'notas', 'creado', 'unidades', 'frecuencia'],
   Pedidos: ['id', 'fecha', 'estado', 'nombre', 'telefono', 'direccion', 'tipo', 'marca', 'ubicacion',
-    'problemas', 'desde', 'urgencia', 'comentario'],
+    'problemas', 'desde', 'urgencia', 'comentario', 'modelo', 'capacidad', 'inverter', 'foto'],
   Reportes: ['id', 'fecha', 'clienteId', 'equipoId', 'cliente', 'equipo', 'tecnico',
     'servicio', 'estadoGeneral', 'proximaVisita', 'pdfUrl', 'json'],
 };
@@ -209,10 +209,21 @@ function savePedido(p) {
     tipo: lim(p.tipo, 60), marca: lim(p.marca, 40), ubicacion: lim(p.ubicacion, 60),
     problemas: lim(p.problemas, 600), desde: lim(p.desde, 30), urgencia: lim(p.urgencia, 40),
     comentario: lim(p.comentario, 1000),
+    modelo: lim(p.modelo, 60), capacidad: lim(p.capacidad, 40), inverter: lim(p.inverter, 10), foto: '',
   };
   if (!fila.nombre || !fila.telefono || !fila.direccion || !fila.problemas) throw new Error('Faltan datos');
+  // Foto opcional de la etiqueta del equipo (ya viene achicada desde el celular).
+  const m = String(p.foto || '').match(/^data:image\/(jpeg|png|webp);base64,([A-Za-z0-9+\/=]+)$/);
+  if (m && m[2].length < 2 * 1024 * 1024) {
+    try {
+      const blob = Utilities.newBlob(Utilities.base64Decode(m[2]), 'image/' + m[1], 'pedido_' + fila.id + '.jpg');
+      const file = carpetaFotos_().createFile(blob);
+      file.setSharing(DriveApp.Access.ANYONE_WITH_LINK, DriveApp.Permission.VIEW);
+      fila.foto = 'https://drive.google.com/thumbnail?id=' + file.getId() + '&sz=w1200';
+    } catch (e) { /* si falla la foto, el pedido igual se guarda */ }
+  }
   append_('Pedidos', fila);
-  return { id: fila.id };
+  return { id: fila.id, foto: fila.foto };
 }
 
 function updatePedido(pin, id, estado) {
